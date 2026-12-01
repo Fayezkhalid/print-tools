@@ -170,61 +170,84 @@ function attachTab(K, outer, att, opts = {}) {
   return { tab, holes };
 }
 
-// Decorative pattern cut into the outside of a housing wall (between z0 and z1).
-//  rings:  horizontal rounded grooves all the way round (like ribbed bottle caps)
-//  flutes: vertical rounded grooves along the wall (like a column)
-//  waves:  rings that alternate deep / shallow for a softer look
-function wallTexture(K, outer, z0, z1, kind) {
-  if (!kind || kind === 'none' || z1 - z0 < 3) return null;
-  let cut = null;
-  if (kind === 'rings' || kind === 'waves') {
-    const pitch = kind === 'waves' ? 2.4 : 1.7;
-    const bands = [[0.22, 0.42], [0.42, 0.3], [0.6, 0.16]]; // [depth, half height] steps make a round groove
-    const n = Math.floor((z1 - z0 - 1.2) / pitch);
-    const start = z0 + (z1 - z0 - (n - 1) * pitch) / 2;
-    const rings = bands.map(([d]) => K.T(outer.subtract(K.off(outer, -d, 48))));
-    for (let i = 0; i < n; i++) {
-      const zc = start + i * pitch;
-      const deep = kind === 'waves' && i % 2 ? 0.55 : 1;
-      bands.forEach(([, hh], j) => { if (deep < 1 && j === 2) return; cut = K.add(cut, K.ext(rings[j], zc - hh * deep, zc + hh * deep)); });
-    }
-  } else if (kind === 'flutes') {
-    const step = 2.2, rad = 0.6;
-    let dots = null;
-    for (const poly of outer.toPolygons()) {
-      let carry = step / 2;
-      for (let i = 0; i < poly.length; i++) {
-        const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length];
-        const len = Math.hypot(bx - ax, by - ay);
-        while (carry < len) {
-          const t = carry / len;
-          dots = K.add(dots, K.circle(rad, ax + (bx - ax) * t, ay + (by - ay) * t));
-          carry += step;
-        }
-        carry -= len;
-      }
-    }
-    if (dots) cut = K.ext(dots, z0 + 1.2, z1 - 1.2);
-  }
-  return cut;
+// ---------------------------------------------------------------- ribs + flexi chain
+function unionAll(K, list) {
+  if (list.length > 1 && WASM.Manifold.union) { try { return K.T(WASM.Manifold.union(list)); } catch { /* fall back */ } }
+  let acc = null;
+  for (const m of list) acc = K.add(acc, m);
+  return acc;
 }
 
-// Print-in-place hinge between two neighbouring key housings (vertical pin, turns left/right).
-// Left housing carries a ring at the bottom, right housing carries a pin that drops through it
-// plus an arm over the ring. Gaps are 0.45-0.6 mm so nothing fuses; a foot cone keeps the pin in.
-const HINGE = { pin: 1.6, hole: 2.05, ringR: 4.0, inWall: 1.6, gapToWall: 0.5, armW: 3.4 };
-HINGE.gap = HINGE.ringR - HINGE.inWall + HINGE.ringR + HINGE.gapToWall; // space between housings
-function hingeParts(K, leftEdge, rightEdge, wallTop) {
-  const H = HINGE;
-  const hx = leftEdge + H.ringR - H.inWall;
-  const h1 = Math.max(6, wallTop - 4.6);            // ring height
-  const armZ0 = h1 + 0.5, armZ1 = Math.min(wallTop - 0.4, armZ0 + 3.4);
-  const ring = K.cyl(0, h1, H.ringR, H.ringR, hx, 0);
-  const hole = K.T(K.cyl(-0.01, h1 + 0.01, H.hole, H.hole, hx, 0).add(K.cyl(-0.01, 1.0, H.hole + 1.0, H.hole, hx, 0)));
-  let pin = K.T(K.cyl(0, armZ1, H.pin, H.pin, hx, 0).add(K.cyl(0, 0.85, H.pin + 0.85, H.pin, hx, 0)));
-  const arm = K.ext(K.T(K.rrect(rightEdge + 1.2 - hx, H.armW, 0, (hx + rightEdge + 1.2) / 2, 0).add(K.circle(H.armW / 2, hx, 0))), armZ0, armZ1);
-  pin = K.T(pin.add(arm));
-  return { ring, hole, pin };
+// Stacked round "tube" ribs round a wall: every rib is a half circle (radius R) seen from the side.
+// `core` is the outline at the bottom of the grooves; the rib tips stand R further out.
+function ribbed(K, core, z0, z1, R, ribs) {
+  const n = ribs || Math.max(1, Math.round((z1 - z0) / (2 * R)));
+  R = (z1 - z0) / (2 * n);
+  const S = 8, h = (2 * R) / S; // slices per rib (~0.2 mm, a print layer)
+  const rings = [];
+  for (let j = 0; j < S; j++) { const dz = -R + (j + 0.5) * h; rings.push(K.off(core, Math.sqrt(Math.max(0, R * R - dz * dz)), 48)); }
+  const slabs = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < S; j++) {
+    const a = z0 + i * 2 * R + j * h;
+    slabs.push(K.ext(rings[j], a, Math.min(z1, a + h + 0.002)));
+  }
+  return unionAll(K, slabs);
+}
+
+// Outside wall of a base: plain, or with the round ribs of the flexi file (tips on `outer`).
+const RIB_R = 0.825;
+function wallSolid(K, outer, z0, z1, texture) {
+  if (texture === 'rings' && z1 - z0 >= 3) return ribbed(K, K.off(outer, -RIB_R, 48), z0, z1, RIB_R);
+  return K.ext(outer, z0, z1);
+}
+
+// Flexi chain module, measured from the user's "Flexi Name Clicker Base" file:
+// 23 x 23 x 16.5 mm, 10 round ribs, 25 mm pitch. One side has a wedge-shaped loop (hook),
+// the other a pocket with a curved bar; the next module's hook wraps round that bar, printed in place.
+export const FLEX = {
+  size: 23, r: 5.55, H: 16.5, pitch: 25, ribs: 10,
+  floor: 1.0, hole: 14, notch: 15, notchZ0: 6.6, plateZ0: 8.1, plateTop: 9.5, pocket: 20, pocketR: 4.0,
+};
+// solid from a polygon drawn in the (y, z) plane, stretched along x from x0 to x1
+function yzPrism(K, cs, x0, x1) { return K.T(K.T(K.T(cs.extrude(x1 - x0)).rotate([90, 0, 90])).translate([x0, 0, 0])); }
+const HOOK_SIDE = [[9.5, 3.15], [12.75, 3.15], [15.35, 4.5], [17.2, 4.5], [17.2, 7.0], [15.35, 7.0], [12.75, 8.45], [9.5, 8.45]];
+function hookOuter(K, dy = 0) {
+  return K.T(K.T(K.circle(3.8, 0, 12.8 + dy).add(K.rrect(10.4, 1.0, 0, 0, 10.9 + dy))).hull());
+}
+function flexiModule(K, { hook = true, pocket = true } = {}) {
+  const F = FLEX;
+  let m = ribbed(K, K.rrect(F.size - 2 * RIB_R, F.size - 2 * RIB_R, F.r - RIB_R), 0, F.H, RIB_R, F.ribs);
+  if (hook) {
+    // loop: outer wedge minus the hole the neighbour's bar sits in
+    const hole = K.T(K.T(K.circle(2.0, 0, 13.2).add(K.rrect(6.8, 2.35, 0, 0, 10.175))).hull());
+    const loop = K.T(hookOuter(K).subtract(hole));
+    const side = yzPrism(K, K.csFrom([HOOK_SIDE]), -7, 7);
+    m = K.T(m.add(K.T(K.ext(loop, 3.15, 8.45).intersect(side))));
+  }
+  if (pocket) {
+    // room for the neighbour's hook (it sits 25 mm further along -y), swung a little each way + 0.5 mm
+    let sweep = null;
+    for (const a of [-12, -6, 0, 6, 12]) {
+      // hook of the neighbour, turned by `a` degrees round the bar (which sits at y = -12)
+      const h = K.T(hookOuter(K).translate([0, 12 - F.pitch]));
+      sweep = K.add(sweep, K.T(K.T(h.rotate(a)).translate([0, -12])));
+    }
+    const pocket2 = K.off(K.T(sweep.hull()), 0.5, 48);
+    const sideCS = K.off(K.csFrom([HOOK_SIDE.map(([y, z]) => [y - F.pitch, z])]), 0.5, 32);
+    m = K.T(m.subtract(K.T(K.ext(pocket2, 2.4, 9.2).intersect(yzPrism(K, sideCS, -8, 8)))));
+    // curved bar in front of the pocket (D-shaped, round side toward the module)
+    const d = K.T(K.T(K.rrect(3.0, 0.85, 0, 0, -12.425).add(K.circle(1.5, 0, -12.05))).hull());
+    const bow = [];
+    for (let i = 0; i < 72; i++) { const t = (i / 72) * Math.PI * 2; bow.push([-2.5 + 10.6 * Math.cos(t), 6.2 + 10.6 * Math.sin(t)]); }
+    m = K.T(m.add(K.T(K.ext(d, 0, F.H).intersect(yzPrism(K, K.csFrom([bow]), -2, 2)))));
+  }
+  // switch seat: 14 mm hole, clip notches under a 1.4 mm plate, 20 mm pocket for the keycap
+  const notch = K.T(K.rrect(F.notch, 5, 0).add(K.rrect(5, F.notch, 0)));
+  m = K.T(m.subtract(K.ext(K.rrect(F.hole, F.hole, 0.3), F.floor, F.plateZ0 + 0.001)));
+  m = K.T(m.subtract(K.ext(notch, F.notchZ0, F.plateZ0 + 0.001)));
+  m = K.T(m.subtract(K.ext(K.rrect(F.hole, F.hole, 0.3), F.plateZ0 - 0.01, F.plateTop + 0.01)));
+  m = K.T(m.subtract(K.ext(K.rrect(F.pocket, F.pocket, F.pocketR), F.plateTop, F.H + 0.01)));
+  return K.T(m.rotate([0, 0, -90])); // chain runs along +x (hook points to +x)
 }
 
 function engraveBottom(K, outer, polys) {
@@ -345,9 +368,7 @@ export function buildClicker(spec) {
     const wallTop = capZ + capTop - protrude;
     const outer = K.off(cap, adv.clear + adv.wall, 64);
     const cup = K.off(cap, adv.clear, 64);
-    let base = K.ext(outer, 0, wallTop);
-    const tex = wallTexture(K, outer, 0, wallTop, spec.texture);
-    if (tex) base = K.T(base.subtract(tex));
+    let base = wallSolid(K, outer, 0, wallTop, spec.texture);
     const attachH = 3.6;
     const att = attachTab(K, outer, spec.attach);
     if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
@@ -433,8 +454,7 @@ export function buildKeyStrip(spec) {
     const s = spec.capSize || 18.2;
     const r = spec.capRadius ?? 2.6;
     const flexi = !!spec.flexi && N > 1;
-    const modW = s + 2 * adv.clear + 2 * adv.wall; // one housing (flexi: every key has its own)
-    const pitch = flexi ? modW + HINGE.gap : MX.pitch;
+    const pitch = flexi ? FLEX.pitch : MX.pitch;
     const C = collector(K);
     const xs = spec.keys.map((_, i) => (spec.rtl ? (N - 1) / 2 - i : i - (N - 1) / 2) * pitch);
     let maxRelief = 0, capTop = 0;
@@ -469,54 +489,37 @@ export function buildKeyStrip(spec) {
 
     const span = (N - 1) * pitch;
     const plateZ0 = MX.floorT + MX.lowerH;
-    const plateTop = plateZ0 + MX.plateT;
+    const plateTop = flexi ? FLEX.plateTop : plateZ0 + MX.plateT;
     const capZ = plateTop + MX.stemTop - MX.crossDepth;
     const protrude = Math.max(1.2, Math.min(capTop - 0.6, adv.protrude));
-    const wallTop = capZ + capTop - protrude;
+    const wallTop = flexi ? FLEX.H : capZ + capTop - protrude;
     const attachH = Math.min(6, wallTop);
     let base, outer, engraveOuter;
     if (flexi) {
-      // one housing per key, chained by print-in-place hinges: the strip bends like a snake
+      // flexi chain: the same module as the user's file for every key, hooked into each other
       const sorted = [...xs].sort((a, b) => a - b);
-      const cupOf = (x) => K.rrect(s + 2 * adv.clear, s + 2 * adv.clear, r + adv.clear, x, 0);
-      const mods = sorted.map((x) => {
-        const o = K.off(cupOf(x), adv.wall, 64);
-        let m = K.ext(o, 0, wallTop);
-        const tex = wallTexture(K, o, 0, wallTop, spec.texture);
-        if (tex) m = K.T(m.subtract(tex));
-        return { x, o, m };
-      });
-      outer = null;
-      for (const md of mods) outer = K.add(outer, md.o);
-      // the ring belongs to the left housing, the pin + arm to the right one
-      const pins = [];
-      for (let i = 0; i < mods.length - 1; i++) {
-        const h = hingeParts(K, mods[i].x + modW / 2, mods[i + 1].x - modW / 2, wallTop);
-        mods[i].m = K.T(K.T(mods[i].m.add(h.ring)).subtract(h.hole));
-        pins.push({ i: i + 1, pin: h.pin });
-      }
-      for (const p of pins) mods[p.i].m = K.T(mods[p.i].m.add(p.pin));
-      // hanging tab on an end housing (top/bottom: the first one; left/right: that end)
+      const kinds = sorted.map((_, i) => `${i < sorted.length - 1 ? 'h' : ''}${i > 0 ? 'p' : ''}`);
+      const made = {};
+      for (const k of new Set(kinds)) made[k] = flexiModule(K, { hook: k.includes('h'), pocket: k.includes('p') });
       const side = spec.attach?.side || 'top';
-      const end = side === 'right' ? mods[mods.length - 1] : mods[0];
-      const att = attachTab(K, end.o, spec.attach, { alongCenter: side === 'bottom' ? -end.x : side === 'top' ? end.x : 0 });
-      if (att) end.m = K.T(K.T(end.m.add(K.ext(att.tab, 0, attachH))).subtract(K.ext(att.holes, -0.01, attachH + 0.01)));
-      base = null;
-      for (const md of mods) {
-        let m = md.m;
-        m = K.T(m.subtract(K.ext(K.rrect(MX.lowerCav, MX.lowerCav, 0.6, md.x, 0), MX.floorT, plateZ0 + 0.001)));
-        m = K.T(m.subtract(K.ext(K.rrect(MX.plateHole, MX.plateHole, 0.3, md.x, 0), plateZ0 - 0.01, plateTop + 0.01)));
-        m = K.T(m.subtract(K.ext(cupOf(md.x), plateTop, wallTop + 0.01)));
-        base = K.add(base, m);
-      }
-      engraveOuter = mods[Math.floor((mods.length - 1) / 2)].o;
+      const endI = side === 'right' ? sorted.length - 1 : 0;
+      const list = sorted.map((x, i) => {
+        let m = K.T(made[kinds[i]].translate([x, 0, 0]));
+        if (i === endI) {
+          // hanging tab on an end module (top/bottom: the first one; left/right: that end)
+          const o = K.rrect(FLEX.size, FLEX.size, FLEX.r, x, 0);
+          const att = attachTab(K, o, spec.attach, { alongCenter: side === 'bottom' ? -x : side === 'top' ? x : 0 });
+          if (att) m = K.T(K.T(m.add(K.T(K.ext(att.tab, 0, attachH).subtract(K.ext(K.rrect(FLEX.notch + 1, FLEX.notch + 1, 1, x, 0), FLEX.floor, attachH + 0.01))))).subtract(K.ext(att.holes, -0.01, attachH + 0.01)));
+        }
+        return m;
+      });
+      base = unionAll(K, list);
+      engraveOuter = K.rrect(FLEX.size - 2, FLEX.size - 2, FLEX.r - 1, sorted[Math.floor((sorted.length - 1) / 2)], 0);
     } else {
       const cup = K.rrect(span + s + 2 * adv.clear, s + 2 * adv.clear, r + adv.clear);
       outer = K.off(cup, adv.wall, 64);
       engraveOuter = outer;
-      base = K.ext(outer, 0, wallTop);
-      const tex = wallTexture(K, outer, 0, wallTop, spec.texture);
-      if (tex) base = K.T(base.subtract(tex));
+      base = wallSolid(K, outer, 0, wallTop, spec.texture);
       const att = attachTab(K, outer, spec.attach);
       if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
       base = K.T(base.subtract(K.ext(K.rrect(span + MX.lowerCav, MX.lowerCav, 0.6), MX.floorT, plateZ0 + 0.001)));

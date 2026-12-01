@@ -739,7 +739,7 @@ const KEY_SHAPE_UI = [
   ['flower', 'وردة', `<g ${KS_FILL}><circle cx="20" cy="9.5" r="6"/><circle cx="30.5" cy="17" r="6"/><circle cx="26.5" cy="29.5" r="6"/><circle cx="13.5" cy="29.5" r="6"/><circle cx="9.5" cy="17" r="6"/><circle cx="20" cy="20" r="7" stroke="none"/></g>`],
 ];
 // patterns carved round the outside of the base (names match wallTexture in geometry.js)
-const TEXTURES = [['none', 'بدون'], ['rings', 'حلقات'], ['flutes', 'خطوط طولية'], ['waves', 'أمواج']];
+const TEXTURES = [['none', 'بدون'], ['rings', 'حلقات بارزة']];
 const textureChips = () => `<div class="ctrl"><span class="lbl">نقش جوانب القاعدة</span><div class="chips">${TEXTURES.map(([v, l]) => `<button class="chip ${(state.texture || 'none') === v ? 'active' : ''}" data-texture="${v}">${l}</button>`).join('')}</div></div>`;
 
 // Arabic name -> English with the usual spelling, plus other spellings to pick from
@@ -901,8 +901,7 @@ function renderDesignPanel() {
     bottom += acc('base', 'الشريط', `
       ${range('protrude', 'بروز الأزرار فوق الشريط', 1.5, 5.5, 0.1, state.adv.protrude)}
       ${toggle('data-flexi', k.flexi, 'فليكسي: كل زر بقاعدة لحاله ومشبوكين بمفصلات تتحرك')}
-      ${k.flexi ? `<p class="note" style="margin:0">ينطبع وهو مركّب جاهز، بدون دعامات وبدون تركيب. بعد الطباعة حرّك القطع يمين ويسار عشان تفك المفصلات.</p>` : toggle('data-dividers', k.dividers, 'فواصل بين الأزرار')}
-      ${textureChips()}
+      ${k.flexi ? `<p class="note" style="margin:0">نفس تصميم ملف Flexi Name Clicker: قاعدة 23×23 لكل زر بحلقات بارزة، وكل قاعدة تشبك بالي بعدها بخطاف حول عمود. ينطبع وهو مركّب جاهز بدون دعامات؛ بعد الطباعة حرّكها يمين ويسار عشان تفك.</p>` : `${toggle('data-dividers', k.dividers, 'فواصل بين الأزرار')}${textureChips()}`}
     `, true);
     bottom += attachSection(KEY_SIDES);
     bottom += engraveSection();
