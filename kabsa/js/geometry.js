@@ -412,7 +412,8 @@ export const KEY_SHAPES = {
     make: (K, s, x) => roundCorners(K, polyCS(K, [[x, s * 0.5], [x - s * 0.5, -s * 0.42], [x + s * 0.5, -s * 0.42]]), 2.4),
   },
   // like a real keyboard keycap (A-Z set): square, sides leaning in, flat top
-  keyboard: { k: 0.8, dy: 0, taper: 1.8, sameSkirt: true, make: (K, s, x) => K.rrect(s, s, 2.6, x, 0) },
+  // the keycap of the user's "A-Z" file (built by azCap below)
+  keyboard: { k: 1, dy: 0, az: true, make: (K, s, x) => K.rrect(s, s, 2.6, x, 0) },
   octagon: {
     k: 0.88, dy: 0,
     make: (K, s, x) => {
@@ -445,6 +446,51 @@ export const KEY_SHAPES = {
     },
   },
 };
+// Keycap measured from the user's "A-Z Inter" file: 19.2 mm square, 5.5 mm tall,
+// 1 mm straight skirt, sides leaning in 1.25 mm, 45° chamfer round the flat top,
+// 14.8 mm hollow (4 mm) with a 5.7 mm boss and the MX cross, letters inlaid in the top.
+export const AZ = { W: 19.2, H: 5.5, skirt: 1.05, taperTop: 5.05, taper: 1.25, chamfer: 0.75, cornerR: 3.6, cav: 14.8, cavH: 4.0, boss: 5.7, crossDepth: 4.0 };
+function azOutline(K, W, cx, d) {
+  const f = W / AZ.W;
+  return K.rrect(W - 2 * d * f, W - 2 * d * f, Math.max(0.6, (AZ.cornerR - d * 0.5) * f), cx, 0);
+}
+function azCap(K, W, cx, adv, capSlot, regions, covered, reliefs, addPart, key) {
+  const A = AZ;
+  const slabs = [K.ext(azOutline(K, W, cx, 0), 0, A.skirt + 0.001)];
+  const TS = 10;
+  for (let i = 0; i < TS; i++) {
+    const z0 = A.skirt + ((A.taperTop - A.skirt) * i) / TS, z1 = A.skirt + ((A.taperTop - A.skirt) * (i + 1)) / TS;
+    slabs.push(K.ext(azOutline(K, W, cx, (A.taper * (i + 0.5)) / TS), z0, z1 + 0.001));
+  }
+  const CS = 4;
+  for (let i = 0; i < CS; i++) {
+    const z0 = A.taperTop + ((A.H - A.taperTop) * i) / CS, z1 = A.taperTop + ((A.H - A.taperTop) * (i + 1)) / CS;
+    slabs.push(K.ext(azOutline(K, W, cx, A.taper + (A.chamfer * (i + 0.5)) / CS), z0, Math.min(A.H, z1 + 0.001)));
+  }
+  let body = unionAll(K, slabs);
+  const face = azOutline(K, W, cx, A.taper + A.chamfer);
+  const inlay = Math.min(1.2, Math.max(0.4, adv.inlay));
+  const bodyTop = A.H - inlay;
+  body = K.T(body.subtract(K.ext(face, bodyTop, A.H + 0.01)));
+  // hollow underneath + boss with the cross
+  body = K.T(body.subtract(K.ext(K.rrect(A.cav, A.cav, 0.3, cx, 0), -0.01, A.cavH - 0.5)));
+  body = K.T(body.subtract(K.ext(K.rrect(A.cav - 1, A.cav - 1, 0.3, cx, 0), A.cavH - 0.51, A.cavH)));
+  body = K.T(body.add(K.cyl(0, A.cavH + 0.01, A.boss / 2, A.boss / 2, cx, 0)));
+  const tol = adv.stemTol;
+  const cross = K.T(K.rrect(MX.crossL + tol, MX.crossW + tol, 0, cx, 0).add(K.rrect(MX.crossW + tol, MX.crossL + tol, 0, cx, 0)));
+  body = K.T(body.subtract(K.ext(cross, -0.01, A.crossDepth)));
+  addPart('cap', capSlot, body, key);
+  const filler = covered ? K.T(face.subtract(covered)) : face;
+  if (K.area(filler) > 0.02) addPart('cap', capSlot, K.ext(filler, bodyTop, A.H), key);
+  let maxRelief = 0;
+  for (const r of regions) {
+    const relief = Math.max(0, reliefs?.[r.slot] || 0);
+    maxRelief = Math.max(maxRelief, relief);
+    addPart('cap', r.slot, K.ext(r.cs, bodyTop, A.H + relief), key);
+  }
+  return { capTop: A.H, maxRelief };
+}
+
 // spec.keys: [{ polys (letter outline, mm, centred), capSlot, letterSlot }]
 export function buildKeyStrip(spec) {
   const K = kit();
@@ -473,6 +519,13 @@ export function buildKeyStrip(spec) {
         cs = K.T(cs.translate([xs[i], ks.dy * s]));
         layers.push({ slot: k.letterSlot, cs, kind: 'art' });
       }
+      if (ks.az) {
+        const W = flexi ? AZ.W : s;
+        const { regions, covered } = partition(K, K.off(azOutline(K, W, xs[i], AZ.taper + AZ.chamfer), -0.45, 32), layers);
+        const res = azCap(K, W, xs[i], adv, k.capSlot, regions, covered, spec.reliefs, C.addPart, i);
+        capTop = res.capTop; maxRelief = Math.max(maxRelief, res.maxRelief);
+        return;
+      }
       const faceTop = K.off(topShape, -(ROUND + (ks.taper || 0)), 48);
       const face = K.off(faceTop, -Math.max(0, (spec.faceInset ?? 0.9) - 0.5), 32); // keep the letter off the edge
       const { regions, covered } = partition(K, face, layers);
@@ -485,12 +538,12 @@ export function buildKeyStrip(spec) {
       capTop = res.capTop; maxRelief = Math.max(maxRelief, res.maxRelief);
     });
     // shaped tops start above the square skirt: show only the shaped part above the housing
-    if (kind !== 'classic' && !ks.sameSkirt) adv.protrude = Math.min(adv.protrude, capTop - splitZ);
+    if (kind !== 'classic' && !ks.sameSkirt && !ks.az) adv.protrude = Math.min(adv.protrude, capTop - splitZ);
 
     const span = (N - 1) * pitch;
     const plateZ0 = MX.floorT + MX.lowerH;
     const plateTop = flexi ? FLEX.plateTop : plateZ0 + MX.plateT;
-    const capZ = plateTop + MX.stemTop - MX.crossDepth;
+    const capZ = plateTop + MX.stemTop - (ks.az ? AZ.crossDepth : MX.crossDepth);
     const protrude = Math.max(1.2, Math.min(capTop - 0.6, adv.protrude));
     const wallTop = flexi ? FLEX.H : capZ + capTop - protrude;
     const attachH = Math.min(6, wallTop);

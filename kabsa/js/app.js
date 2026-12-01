@@ -45,7 +45,7 @@ const state = {
   },
   fontCat: 'all', fontQuery: '',
   tag: { style: 'stack', puffy: false, outline: 1.6, border: 2.2, baseT: 2.4, midH: 1.0, topH: 1.2, initial: false, initialChar: '', initialFont: 'Bebas Neue', initialSize: 40, groove: true },
-  keys: { colorMode: 'alt', dividers: true, letterSize: 10, relief: 0.6, upper: true, joined: false, shape: 'classic', flexi: false },
+  keys: { colorMode: 'alt', dividers: true, letterSize: 10, relief: 0.6, upper: true, joined: false, shape: 'keyboard', flexi: false },
   view: 'assembled',
   result: null,
 };
@@ -728,12 +728,12 @@ const KEY_SIDES = [['start', 'بداية الكلمة'], ['end', 'نهاية ا�
 // key top shapes for the letter keyboard (names match KEY_SHAPES in geometry.js)
 const KS_FILL = 'fill="#FFD200" stroke="#24132F" stroke-width="2.2" stroke-linejoin="round"';
 const KEY_SHAPE_UI = [
+  ['keyboard', 'كيبورد A-Z', `<rect x="4" y="4" width="32" height="32" rx="6" ${KS_FILL}/><rect x="9" y="9" width="22" height="22" rx="3.5" fill="none" stroke="#24132F" stroke-width="1.6"/>`],
   ['classic', 'كلاسيك', `<rect x="5" y="5" width="30" height="30" rx="5" ${KS_FILL}/>`],
   ['soft', 'ناعم', `<rect x="5" y="5" width="30" height="30" rx="11" ${KS_FILL}/>`],
   ['circle', 'دائري', `<circle cx="20" cy="20" r="15" ${KS_FILL}/>`],
   ['hexagon', 'سداسي', `<path d="M35 20 L27.5 33 L12.5 33 L5 20 L12.5 7 L27.5 7 Z" ${KS_FILL}/>`],
   ['triangle', 'مثلث', `<path d="M20 5 L35 33 L5 33 Z" ${KS_FILL}/>`],
-  ['keyboard', 'كيبورد', `<rect x="4" y="4" width="32" height="32" rx="5" ${KS_FILL}/><rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#24132F" stroke-width="1.6"/>`],
   ['octagon', 'ثماني', `<path d="M14 5 L26 5 L35 14 L35 26 L26 35 L14 35 L5 26 L5 14 Z" ${KS_FILL}/>`],
   ['heart', 'قلب', `<path d="M20 34 C8 25 4 19 4 13 C4 8 8 5 12.5 5 C16 5 18.5 7 20 10 C21.5 7 24 5 27.5 5 C32 5 36 8 36 13 C36 19 32 25 20 34 Z" ${KS_FILL}/>`],
   ['flower', 'وردة', `<g ${KS_FILL}><circle cx="20" cy="9.5" r="6"/><circle cx="30.5" cy="17" r="6"/><circle cx="26.5" cy="29.5" r="6"/><circle cx="13.5" cy="29.5" r="6"/><circle cx="9.5" cy="17" r="6"/><circle cx="20" cy="20" r="7" stroke="none"/></g>`],
@@ -1069,7 +1069,7 @@ designPanel.addEventListener('change', e => {
   else if (t.matches('[data-groove]')) { state.tag.groove = t.checked; scheduleBuild(); }
   else if (t.matches('[data-initial-font]')) { state.tag.initialFont = t.value; loadFont(t.value, fontBy(t.value).def); initialCache = null; scheduleBuild(); }
   else if (t.matches('[data-dividers]')) { state.keys.dividers = t.checked; scheduleBuild(); }
-  else if (t.matches('[data-flexi]')) { state.keys.flexi = t.checked; renderKeepOpen(); scheduleBuild(); }
+  else if (t.matches('[data-flexi]')) { state.keys.flexi = t.checked; if (t.checked) state.keys.shape = 'keyboard'; renderKeepOpen(); scheduleBuild(); }
   else if (t.matches('[data-upper]')) { state.keys.upper = t.checked; keyCache.clear(); scheduleBuild(); }
   else if (t.matches('[data-joined]')) { state.keys.joined = t.checked; scheduleBuild(); }
 });
