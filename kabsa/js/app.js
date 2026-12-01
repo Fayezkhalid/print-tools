@@ -45,7 +45,7 @@ const state = {
   },
   fontCat: 'all', fontQuery: '',
   tag: { style: 'stack', puffy: false, outline: 1.6, border: 2.2, baseT: 2.4, midH: 1.0, topH: 1.2, initial: false, initialChar: '', initialFont: 'Bebas Neue', initialSize: 40, groove: true },
-  keys: { colorMode: 'alt', dividers: true, letterSize: 10, relief: 0.6, upper: true, joined: false },
+  keys: { colorMode: 'alt', dividers: true, letterSize: 10, relief: 0.6, upper: true, joined: false, shape: 'classic' },
   view: 'assembled',
   result: null,
 };
@@ -725,6 +725,16 @@ const colorBtn = (slot, label) => `<button class="color-btn" data-color-anchor d
 const RAINBOW = ['#FF5C7A', '#FF9F1C', '#FFD200', '#2EC4B6', '#4D96FF', '#9B5DE5', '#F15BB5'];
 const TAG_SIDES = [['start', 'بداية الاسم'], ['end', 'نهاية الاسم'], ['top', 'فوق']];
 const KEY_SIDES = [['start', 'بداية الكلمة'], ['end', 'نهاية الكلمة']];
+// key top shapes for the letter keyboard (names match KEY_SHAPES in geometry.js)
+const KS_FILL = 'fill="#FFD200" stroke="#24132F" stroke-width="2.2" stroke-linejoin="round"';
+const KEY_SHAPE_UI = [
+  ['classic', 'كلاسيك', `<rect x="5" y="5" width="30" height="30" rx="5" ${KS_FILL}/>`],
+  ['soft', 'ناعم', `<rect x="5" y="5" width="30" height="30" rx="11" ${KS_FILL}/>`],
+  ['circle', 'دائري', `<circle cx="20" cy="20" r="15" ${KS_FILL}/>`],
+  ['hexagon', 'سداسي', `<path d="M35 20 L27.5 33 L12.5 33 L5 20 L12.5 7 L27.5 7 Z" ${KS_FILL}/>`],
+  ['triangle', 'مثلث', `<path d="M20 5 L35 33 L5 33 Z" ${KS_FILL}/>`],
+];
+
 // Arabic name -> English with the usual spelling, plus other spellings to pick from
 let translit = null; // { ar: original Arabic text, words: [{ ar, options, pick }] }
 function translitBlock() {
@@ -876,6 +886,10 @@ function renderDesignPanel() {
     top += acc('keycolors', 'ألوان الأزرار', `
       <div class="chips">${[['same', 'لون واحد'], ['alt', 'متبادل'], ['rainbow', 'قوس قزح']].map(([v, l]) => `<button class="chip ${k.colorMode === v ? 'active' : ''}" data-kcolor="${v}">${l}</button>`).join('')}</div>
       <div class="color-row">${colorBtn(0, 'الحروف')}${k.colorMode !== 'rainbow' ? colorBtn(1, k.colorMode === 'alt' ? 'زر 1' : 'الأزرار') : ''}${k.colorMode === 'alt' ? colorBtn(3, 'زر 2') : ''}${colorBtn(2, 'الشريط')}</div>
+    `, true);
+    top += acc('keyshape', 'شكل الأزرار', `
+      <div class="shape-opts">${KEY_SHAPE_UI.map(([v, l, svg]) => `<button class="attach-opt ${(k.shape || 'classic') === v ? 'active' : ''}" data-kshape="${v}"><svg viewBox="0 0 40 40" aria-hidden="true">${svg}</svg><span>${l}</span></button>`).join('')}</div>
+      <p class="note" style="margin:0">كل الأشكال حوافها مدوّرة مثل أزرار الكيبورد. القاعدة تحت الزر تبقى مربعة عشان يركب على السويتش.</p>
     `, true);
     bottom += acc('base', 'الشريط', `
       ${range('protrude', 'بروز الأزرار فوق الشريط', 1.5, 5.5, 0.1, state.adv.protrude)}
@@ -1108,6 +1122,10 @@ designPanel.addEventListener('click', e => {
     state.tag.style = t.dataset.tstyle; renderKeepOpen(); scheduleBuild();
   } else if (t.dataset.kcolor) {
     state.keys.colorMode = t.dataset.kcolor; renderKeepOpen(); scheduleBuild();
+  } else if (t.dataset.kshape) {
+    state.keys.shape = t.dataset.kshape;
+    $$('[data-kshape]', designPanel).forEach(b => b.classList.toggle('active', b === t));
+    scheduleBuild();
   } else if (t.dataset.nshape) {
     state.name.shape = t.dataset.nshape;
     $$('[data-nshape]', designPanel).forEach(b => b.classList.toggle('active', b === t)); scheduleBuild();
@@ -1357,7 +1375,7 @@ async function makeSpec() {
       keys.push({ polys, capSlot, letterSlot: 0 });
     }
     return {
-      ...common, kind: 'keys', keys, rtl, grow: n.thicken, dividers: k.dividers, faceInset: joined ? 0.35 : 0.9,
+      ...common, kind: 'keys', keys, rtl, grow: n.thicken, dividers: k.dividers, faceInset: joined ? 0.35 : 0.9, keyShape: k.shape || 'classic',
       reliefs: { 0: k.relief }, baseSlot: 2,
     };
   }

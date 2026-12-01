@@ -86,18 +86,40 @@ function partition(K, face, layers) {
 }
 
 // Keycap solid: body with the MX cross socket, a face filler and coloured face regions.
-function capSolid(K, cap, adv, capSlot, regions, covered, reliefs, addPart, key = 0) {
+// `top` (optional): { shape, z, round, face } gives the visible top of a key its own outline
+// (circle, hexagon...) above height z, with a rounded top edge like a keyboard keycap.
+// Below z the cap keeps `cap`, which always clears the switch housing.
+function capSolid(K, cap, adv, capSlot, regions, covered, reliefs, addPart, key = 0, top = null) {
   const tol = adv.stemTol;
   const cross = K.T(K.rrect(MX.crossL + tol, MX.crossW + tol, 0).add(K.rrect(MX.crossW + tol, MX.crossL + tol, 0)));
   const bodyTop = MX.crossDepth + 1.4;
   const capTop = bodyTop + adv.inlay;
   const c = K.bounds(cap);
-  let body = K.ext(cap, 0, bodyTop);
   const recess = K.T(K.rrect(MX.recess, MX.recess, 1, c.cx, c.cy).subtract(K.circle(MX.bossD / 2, c.cx, c.cy)));
-  body = K.T(body.subtract(K.ext(recess, -0.01, MX.recessDepth)));
-  body = K.T(body.subtract(K.ext(K.T(cross.translate([c.cx, c.cy])), -0.01, MX.crossDepth)));
+  const crossCut = K.ext(K.T(cross.translate([c.cx, c.cy])), -0.01, MX.crossDepth);
+  let body;
+  if (top) {
+    // square skirt (may take another colour so it reads as part of the housing) + shaped top
+    let skirt = K.ext(cap, 0, top.z);
+    skirt = K.T(K.T(skirt.subtract(K.ext(recess, -0.01, MX.recessDepth))).subtract(crossCut));
+    addPart('cap', top.skirtSlot ?? capSlot, skirt, key);
+    const R = top.round;
+    body = K.ext(top.shape, top.z, bodyTop - R + 0.001);
+    const steps = 4;
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps, inset = R * (1 - Math.sqrt(Math.max(0, 1 - f * f)));
+      const layer = K.off(top.shape, -inset, 48);
+      body = K.T(body.add(K.ext(layer, bodyTop - R + (i - 1) * R / steps, bodyTop - R + i * R / steps + 0.001)));
+    }
+    body = K.T(K.T(body.subtract(K.ext(recess, -0.01, MX.recessDepth))).subtract(crossCut));
+  } else {
+    body = K.ext(cap, 0, bodyTop);
+    body = K.T(body.subtract(K.ext(recess, -0.01, MX.recessDepth)));
+    body = K.T(body.subtract(crossCut));
+  }
   addPart('cap', capSlot, body, key);
-  const filler = covered ? K.T(cap.subtract(covered)) : cap;
+  const faceArea = top ? top.face : cap;
+  const filler = covered ? K.T(faceArea.subtract(covered)) : faceArea;
   if (K.area(filler) > 0.02) addPart('cap', capSlot, K.ext(filler, bodyTop, capTop), key);
   let maxRelief = 0;
   for (const r of regions) {
@@ -276,6 +298,26 @@ export function buildClicker(spec) {
 }
 
 // ================================================================ key strip
+// Visible top shape of each key (fits in the s x s key) + how much the letter shrinks / moves to fit.
+const polyCS = (K, pts) => K.csFrom([pts]);
+const roundCorners = (K, cs, rad) => K.off(K.off(cs, -rad, 48), rad, 48);
+export const KEY_SHAPES = {
+  classic: { k: 1, dy: 0, make: (K, s, x) => K.rrect(s, s, 2.6, x, 0) },
+  soft: { k: 0.95, dy: 0, make: (K, s, x) => K.rrect(s, s, s * 0.32, x, 0) },
+  circle: { k: 0.86, dy: 0, make: (K, s, x) => K.circle(s / 2, x, 0) },
+  hexagon: {
+    k: 0.84, dy: 0,
+    make: (K, s, x) => {
+      const R = s / 2, pts = [];
+      for (let a = 0; a < 6; a++) { const t = (a * Math.PI) / 3; pts.push([x + R * Math.cos(t), R * Math.sin(t)]); }
+      return roundCorners(K, polyCS(K, pts), 1.4);
+    },
+  },
+  triangle: {
+    k: 0.6, dy: -0.1,
+    make: (K, s, x) => roundCorners(K, polyCS(K, [[x, s * 0.5], [x - s * 0.5, -s * 0.42], [x + s * 0.5, -s * 0.42]]), 2.4),
+  },
+};
 // spec.keys: [{ polys (letter outline, mm, centred), capSlot, letterSlot }]
 export function buildKeyStrip(spec) {
   const K = kit();
@@ -288,20 +330,32 @@ export function buildKeyStrip(spec) {
     const C = collector(K);
     const xs = spec.keys.map((_, i) => (spec.rtl ? (N - 1) / 2 - i : i - (N - 1) / 2) * pitch);
     let maxRelief = 0, capTop = 0;
+    const kind = KEY_SHAPES[spec.keyShape] ? spec.keyShape : 'classic';
+    const ks = KEY_SHAPES[kind];
+    const ROUND = 0.9; // rounded top edge, like a keyboard keycap
+    const splitZ = MX.recessDepth + 0.6;
     spec.keys.forEach((k, i) => {
       const cap = K.rrect(s, s, r, xs[i], 0);
+      const topShape = ks.make(K, s, xs[i]);
       const layers = [];
       if (k.polys && k.polys.length) {
         let cs = K.csFrom(k.polys);
         if (spec.grow) cs = K.grow(cs, spec.grow);
-        cs = K.T(cs.translate([xs[i], 0]));
+        if (ks.k !== 1) cs = K.T(cs.scale([ks.k, ks.k]));
+        cs = K.T(cs.translate([xs[i], ks.dy * s]));
         layers.push({ slot: k.letterSlot, cs, kind: 'art' });
       }
-      const face = K.off(cap, -(spec.faceInset ?? 0.9), 32); // keep the letter off the cap edge
+      const faceTop = K.off(topShape, -ROUND, 48);
+      const face = K.off(faceTop, -Math.max(0, (spec.faceInset ?? 0.9) - 0.5), 32); // keep the letter off the edge
       const { regions, covered } = partition(K, face, layers);
-      const res = capSolid(K, cap, adv, k.capSlot, regions, covered, spec.reliefs, C.addPart, i);
+      const res = capSolid(K, cap, adv, k.capSlot, regions, covered, spec.reliefs, C.addPart, i,
+        kind === 'classic'
+          ? { shape: topShape, z: 0.6, round: ROUND, face: faceTop }
+          : { shape: topShape, z: splitZ, round: ROUND, face: faceTop, skirtSlot: spec.baseSlot });
       capTop = res.capTop; maxRelief = Math.max(maxRelief, res.maxRelief);
     });
+    // shaped tops start above the square skirt: show only the shaped part above the housing
+    if (kind !== 'classic') adv.protrude = Math.min(adv.protrude, capTop - splitZ);
 
     const span = (N - 1) * pitch;
     const plateZ0 = MX.floorT + MX.lowerH;
