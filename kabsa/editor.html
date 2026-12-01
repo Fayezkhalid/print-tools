@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>window.KABSA_HOME='index.html';</script>
+<title>كبسة | حوّل صورتك أو اسمك لكليكر تطبعه</title>
+<meta name="description" content="حوّل أي صورة أو اسم إلى كليكر ميكانيكي متعدد الألوان جاهز للطباعة ثلاثية الأبعاد. ملف 3MF و STL مجاناً.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='22' width='52' height='36' rx='9' fill='%2324132F'/%3E%3Crect x='12' y='8' width='40' height='30' rx='8' fill='%23FFA51F'/%3E%3C/svg%3E">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<!-- ============ LANDING ============ -->
+<div id="landing">
+  <div class="topbar">مجاني بالكامل · بدون حساب · ملف <b>3MF</b> متعدد الألوان و <b>STL</b> لكل لون</div>
+
+  <header class="site-header">
+    <a class="logo" href="#" data-go="home">
+      <span class="logo-mark" aria-hidden="true"><i></i></span>
+      <span class="logo-word">كبسة</span>
+    </a>
+    <nav class="nav">
+      <a href="#trend">الترند</a>
+      <a href="#names">الأسماء</a>
+      <a href="#how">كيف يشتغل</a>
+      <a href="#attach">التعليقات</a>
+      <a href="#tips">نصائح الصور</a>
+      <a href="#faq">أسئلة</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" title="الوضع الليلي" aria-label="الوضع الليلي">
+        <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="btn btn-ghost" data-home-link href="new-design.html">✦ المنتجات</a>
+      <button class="btn btn-ghost" data-pick>ابدأ بصورة</button>
+    </div>
+  </header>
+
+  <section class="hero grid-bg">
+    <div class="floaters" aria-hidden="true">
+      <span class="cap c1"></span><span class="cap c2"></span><span class="cap c3"></span><span class="cap c4"></span>
+    </div>
+    <p class="eyebrow">صورة تدخل · كليكر يطلع</p>
+    <h1>حوّل أي صورة لشي<br><span class="accent">تكبسه.</span></h1>
+    <p class="lead">ارفع رسمة، أو اكتب اسم، وطلّع كليكر ملوّن جاهز للطباعة. سويتش ميكانيكي حقيقي يركب في القاعدة، فيطلع "طق" حقيقي كل ما كبسته.</p>
+
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" data-mode-tab="image">🖼️ من صورة</button>
+      <button class="mode-tab" data-mode-tab="name" data-product="name">✍️ كليكر اسم</button>
+      <button class="mode-tab" data-mode-tab="name" data-product="tag">🔑 ميدالية اسم</button>
+      <button class="mode-tab" data-mode-tab="name" data-product="keys">⌨️ كيبورد الحروف</button>
+    </div>
+
+    <div class="drop-card" data-panel="image">
+      <div class="dropzone" data-dropzone>
+        <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M4 16l4.6-4.6a2 2 0 0 1 2.8 0L16 16m-2-2 1.6-1.6a2 2 0 0 1 2.8 0L20 14M14 8h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z"/></svg></div>
+        <h3>اسحب صورتك هنا</h3>
+        <button class="btn btn-primary" data-pick>اختر صورة</button>
+        <p class="dz-meta">PNG · JPG · WEBP · SVG · حتى 10 ميقا</p>
+      </div>
+    </div>
+
+    <div class="drop-card name-card" data-panel="name" hidden>
+      <div class="name-form">
+        <label class="name-label" for="heroName">اكتب الاسم اللي تبيه كليكر</label>
+        <div class="name-input-row">
+          <input id="heroName" class="name-input" maxlength="24" value="فهد" autocomplete="off">
+          <button class="btn btn-primary" id="heroNameGo">سوّه كليكر</button>
+        </div>
+        <div class="font-strip" id="heroFonts"></div>
+      </div>
+    </div>
+
+    <div class="samples">
+      <p class="micro">ما عندك صورة؟ جرّب وحدة من هذي</p>
+      <div class="sample-row" id="sampleRow"></div>
+    </div>
+    <p class="hint">التصميم مجاني في المتصفح. صورتك ما تطلع من جهازك أبداً.</p>
+  </section>
+
+  <section id="names" class="section names-section">
+    <div class="section-head">
+      <p class="eyebrow">قسم الأسماء</p>
+      <h2>اسمك، بخطك المفضل، ككليكر.</h2>
+      <p class="sub">اكتب أي اسم بالعربي أو الإنجليزي، اختر من أكثر من ٢٠ خط، وحدد لون الحروف والإطار والغطاء. هدية حلوة لكل أحد.</p>
+    </div>
+    <div class="names-showcase">
+      <div class="names-demo">
+        <canvas id="namesDemo" width="900" height="420"></canvas>
+      </div>
+      <div class="names-points">
+        <div class="point"><b>٢٢ خط</b><span>كوفي، رقعة، نسخ، ولاتيني بخط اليد.</span></div>
+        <div class="point"><b>إطار حول الحروف</b><span>بلون ثاني عشان يبرز الاسم.</span></div>
+        <div class="point"><b>حروف بارزة</b><span>تحس فيها بإصبعك، أو مستوية مع السطح.</span></div>
+        <div class="point"><b>أشكال للغطاء</b><span>حول الاسم، كبسولة، مستطيل أو دائرة.</span></div>
+        <button class="btn btn-primary" data-start-name>جرّب اسمك الحين</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="trend" class="section">
+    <div class="section-head">
+      <p class="eyebrow">الترند الحين</p>
+      <h2>اللي الكل يبيه هالأيام.</h2>
+      <p class="sub">ثلاث منتجات تطبعها بدقايق وتبيعها بسهولة. اختر واحد وابدأ.</p>
+    </div>
+    <div class="trend-grid">
+      <article class="trend-card">
+        <div class="trend-art" data-trend-art="tag"></div>
+        <h3>ميدالية اسم بطبقات</h3>
+        <p>الاسم بارز فوق إطار أبيض فوق خلفية ملونة. فيه حروف منفوخة، وحرف كبير ورا الاسم.</p>
+        <button class="btn btn-primary" data-start-product="tag">سوّ ميدالية</button>
+      </article>
+      <article class="trend-card">
+        <div class="trend-art" data-trend-art="keys"></div>
+        <h3>كيبورد الحروف</h3>
+        <p>كل حرف على زر كيبورد يطقطق لحاله، في شريط واحد مع تعليقة. ألوان متبادلة أو قوس قزح.</p>
+        <button class="btn btn-primary" data-start-product="keys">سوّ كيبورد</button>
+      </article>
+      <article class="trend-card">
+        <div class="trend-art" data-trend-art="pill"></div>
+        <h3>كليكر كبسولة بالاسم</h3>
+        <p>زر واحد كبير عليه الاسم، شكل كبسولة مع حلقة. يطقطق مثل الكيبورد.</p>
+        <button class="btn btn-primary" data-start-product="pill">سوّ كليكر</button>
+      </article>
+    </div>
+  </section>
+
+  <section id="how" class="section">
+    <div class="section-head">
+      <p class="eyebrow">كيف يشتغل</p>
+      <h2>ثلاث خطوات بين الصورة وشي على مكتبك.</h2>
+    </div>
+    <div class="steps-grid">
+      <article class="step-card">
+        <span class="step-num">٠١</span>
+        <h3>تجيب الرسمة</h3>
+        <p>ارفع رسمة. نحولها لأشكال نظيفة ونقسمها لطبقات ألوان تقدر تدمجها وتغيّر ألوانها وترتبها.</p>
+      </article>
+      <article class="step-card">
+        <span class="step-num">٠٢</span>
+        <h3>تصير كليكر</h3>
+        <p>الرسمة تنحفر على وجه الغطاء، وتحته بيت للسويتش. تختار المقاس وألوان القاعدة وتضيف تعليقة مفاتيح أو فتحتين.</p>
+      </article>
+      <article class="step-card">
+        <span class="step-num">٠٣</span>
+        <h3>تطبعه</h3>
+        <p>تنزل ملف 3MF للطابعات متعددة الألوان أو STL لكل لون. تركب سويتش ميكانيكي في القاعدة ويشتغل بدون غراء.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="attach" class="section">
+    <div class="section-head">
+      <p class="eyebrow">التعليقات</p>
+      <h2>علّقه وين ما تبي.</h2>
+      <p class="sub">كل تعليقة تنطبع مع القاعدة قطعة وحدة، وتقدر تحطها فوق أو تحت أو يمين أو يسار.</p>
+    </div>
+    <div class="attach-grid">
+      <div class="attach-card"><div class="attach-art" data-attach-art="ring"></div><h4>حلقة مفاتيح</h4><p>فتحة دائرية لحلقة الميدالية.</p></div>
+      <div class="attach-card"><div class="attach-art" data-attach-art="two"></div><h4>فتحتين</h4><p>للسيارة أو الشنطة، يمر فيها خيط أو سلسلة.</p></div>
+      <div class="attach-card"><div class="attach-art" data-attach-art="slot"></div><h4>فتحة شريط</h4><p>لشريط اللانيارد أو حزام الشنطة.</p></div>
+      <div class="attach-card"><div class="attach-art" data-attach-art="none"></div><h4>بدون</h4><p>كليكر مكتب نظيف.</p></div>
+    </div>
+  </section>
+
+  <section id="tips" class="section">
+    <div class="section-head">
+      <p class="eyebrow">قبل ما ترفع</p>
+      <h2>الرسومات البسيطة المسطحة تطلع أحلى كليكر.</h2>
+      <p class="sub">كل لون يصير طبقة مطبوعة، فالأداة تحتاج أشكال تقدر تفصلها. هذي الخمس تفرق كثير.</p>
+    </div>
+    <div class="tips-grid" id="tipsGrid"></div>
+  </section>
+
+  <section id="faq" class="section">
+    <div class="section-head">
+      <p class="eyebrow">أسئلة</p>
+      <h2>كل اللي تبي تعرفه.</h2>
+    </div>
+    <div class="faq">
+      <details><summary>وش السويتش اللي أحتاجه؟</summary><p>أي سويتش كيبورد ميكانيكي متوافق مع MX (مثل Gateron أو Outemu أو Cherry). للصوت الواضح اختر <b>Blue</b> (Clicky). القاعدة فيها فتحة 14×14 مم بسماكة 1.5 مم عشان يركب السويتش بالكبس ويثبت بدون غراء، والغطاء فيه فتحة صليب للستم.</p></details>
+      <details><summary>وش الملفات اللي أنزّلها؟</summary><p><b>3MF</b> فيه الغطاء والقاعدة جاهزين على السرير، كل لون قطعة لحالها ومربوط بخانة فلامنت (يشتغل مع Bambu Studio و Orca Slicer). وفيه بعد ملف ZIP فيه <b>STL لكل لون</b> لو برنامجك غير.</p></details>
+      <details><summary>ما عندي طابعة متعددة الألوان؟</summary><p>عادي. اطبع القاعدة بلون واحد، والغطاء تقدر تطبعه بتغيير الفلامنت يدوي عند الارتفاع اللي يبدأ فيه النقش، أو خله لون واحد مع نقش بارز.</p></details>
+      <details><summary>كيف أطبعه؟</summary><p>القطعتين تنطبع واقفة زي ما هي بدون دعامات. طبقة 0.2 مم، جدارين أو ثلاث، وتعبئة 15٪ تكفي. بعد الطباعة ركب السويتش في القاعدة، وركب الغطاء على الستم.</p></details>
+      <details><summary>الغطاء ضيق أو واسع على الستم؟</summary><p>من الإعدادات المتقدمة فيه "سماحية الستم": زودها شوي لو ضيق، ونقّصها لو يطيح. وفيه بعد "الفراغ حول الغطاء" لو يحك في القاعدة.</p></details>
+      <details><summary>صورتي تنرفع على سيرفر؟</summary><p>لا. كل شي يصير داخل متصفحك: قص الصورة، شيل الخلفية، تقسيم الألوان، وبناء المجسم.</p></details>
+    </div>
+  </section>
+
+  <section class="section cta-bottom grid-bg">
+    <h2>اختر صورة. شوفها كليكر.</h2>
+    <div class="drop-card small">
+      <div class="dropzone" data-dropzone>
+        <h3>اسحب صورتك هنا</h3>
+        <button class="btn btn-primary" data-pick>اختر صورة</button>
+        <p class="dz-meta">أو <a href="#" data-start-name>اكتب اسم</a></p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="logo small"><span class="logo-mark" aria-hidden="true"><i></i></span><span class="logo-word">كبسة</span></div>
+    <p>صمّم، اطبع، واكبس. كل شي يشتغل في متصفحك.</p>
+  </footer>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <header class="app-header">
+    <button class="icon-btn" id="backHome" title="الرئيسية" aria-label="الرئيسية">
+      <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <a class="logo" href="#" data-go="home"><span class="logo-mark" aria-hidden="true"><i></i></span><span class="logo-word">كبسة</span></a>
+    <ol class="stepper" id="stepper"></ol>
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" title="الوضع الليلي" aria-label="الوضع الليلي">
+        <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="btn btn-ghost sm-btn" data-home-link href="new-design.html">✦ المنتجات</a>
+    </div>
+  </header>
+
+  <!-- step: crop -->
+  <section class="step" id="step-crop" hidden>
+    <div class="step-intro">
+      <p class="eyebrow">صورتك</p>
+      <h2>اضبط الإطار</h2>
+      <p class="sub">قص الجزء اللي تبيه على الغطاء، وشيل الخلفية لو الرسمة تحتاج تنقص من حولها.</p>
+    </div>
+    <div class="work">
+      <aside class="panel">
+        <div class="card">
+          <p class="label">الشكل</p>
+          <div class="chips" id="shapeChips">
+            <button class="chip" data-shape="original">حسب الرسمة</button>
+            <button class="chip" data-shape="square">مربع</button>
+            <button class="chip" data-shape="rounded">مربع ناعم</button>
+            <button class="chip" data-shape="circle">دائرة</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <span class="row-title"><span class="ico">✂️</span> شيل الخلفية</span>
+            <label class="switch"><input type="checkbox" id="removeBg"><span></span></label>
+          </div>
+          <div class="sub-ctrl" id="bgTolWrap">
+            <div class="range-head"><span>الحساسية</span><span class="rv"><button class="reset-btn" id="bgTolReset" title="رجّع القيمة الأصلية" aria-label="رجّع القيمة الأصلية" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button><output id="bgTolOut"></output></span></div>
+            <input type="range" id="bgTol" min="8" max="120" step="1">
+          </div>
+          <p class="note">تشتغل على جهازك، الصورة ما تنرفع.</p>
+        </div>
+        <button class="btn btn-primary btn-block" id="toColors">سوّ الكليكر</button>
+        <button class="btn btn-link" data-pick>← اختر صورة ثانية</button>
+      </aside>
+      <div class="stage">
+        <div class="canvas-wrap checker" id="cropWrap"><canvas id="cropCanvas"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- step: colors -->
+  <section class="step" id="step-colors" hidden>
+    <div class="step-intro">
+      <p class="eyebrow">الألوان</p>
+      <h2>اختر الألوان اللي ينطبع فيها</h2>
+      <p class="sub">كل لون فلامنت لحاله. وجّه مجموعتين لنفس الخانة عشان تدمجهم، أو اختر خانة واضغط على أي شكل بالصورة عشان تنقله هو بس.</p>
+    </div>
+    <div class="work">
+      <aside class="panel">
+        <div class="card">
+          <div class="range-head"><span class="label">عدد الألوان المكتشفة</span><output id="kOut"></output></div>
+          <input type="range" id="kRange" min="2" max="8" step="1">
+          <button class="btn btn-link small" id="kAuto">تحديد تلقائي</button>
+        </div>
+        <div class="card">
+          <div class="row-between"><p class="label">الألوان المستخدمة</p><button class="icon-btn sm" id="addSlot" title="أضف لون">＋</button></div>
+          <div class="slots" id="slotList"></div>
+          <p class="note">اضغط على لون عشان تختاره، واضغط مرتين عشان تغيّره.</p>
+        </div>
+        <div class="card">
+          <div class="row-between"><p class="label">التوجيه</p><button class="btn btn-link small" id="resetMap">↺ رجّع التوجيه</button></div>
+          <div class="mapping" id="mapList"></div>
+        </div>
+      </aside>
+      <div class="stage">
+        <div class="canvas-wrap checker" id="colorsWrap"><canvas id="colorsCanvas"></canvas></div>
+        <p class="stage-hint" id="pickHint">اضغط على أي شكل لنقله للون المختار</p>
+      </div>
+    </div>
+    <div class="step-foot">
+      <button class="btn btn-ghost" id="colorsBack">رجوع</button>
+      <span class="count-pill" id="colorCount"></span>
+      <button class="btn btn-primary" id="toDesign">التالي</button>
+    </div>
+  </section>
+
+  <!-- step: design -->
+  <section class="step step-design" id="step-design" hidden>
+    <aside class="panel design-panel" id="designPanel"></aside>
+    <div class="viewport">
+      <div id="viewer3d"></div>
+      <div class="vp-top">
+        <div class="seg" id="viewSeg">
+          <button data-view="assembled" class="active">مركّب</button>
+          <button data-view="exploded">مفكوك</button>
+          <button data-view="plate">على السرير</button>
+        </div>
+      </div>
+      <button class="press-btn" id="pressBtn" title="جرّب الكبسة">اكبس</button>
+      <div class="vp-hint">اسحب للتدوير · عجلة الماوس للتقريب</div>
+      <div class="vp-loading" id="vpLoading" hidden><span class="spinner"></span><span>نبني المجسم…</span></div>
+      <div class="vp-error" id="vpError" hidden></div>
+    </div>
+  </section>
+</div>
+
+<input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" hidden>
+<div class="popover" id="colorPop" hidden>
+  <div class="pop-grid" id="popGrid"></div>
+  <label class="pop-custom"><span>لون مخصص</span><input type="color" id="popInput"></label>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

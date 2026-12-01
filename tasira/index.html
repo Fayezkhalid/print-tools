@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسعيرة — كم أبيع القطعة؟</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏷️</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">🏷️</span>
+    <div>
+      <h1>تسعيرة</h1>
+      <p>كم أبيع القطعة؟ احسبها صح قبل لا تبيع</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="calc">🧮 احسب</button>
+    <button class="tab" data-tab="products">📦 منتجاتي <span id="prodCount" class="badge">0</span></button>
+    <button class="tab" data-tab="settings">⚙️ الإعدادات</button>
+  </nav>
+  <label class="kid-toggle" title="يخفي الإعدادات المتقدمة ويخلي الشاشة أبسط">
+    <input type="checkbox" id="kidMode">
+    <span class="sw"></span>
+    <span>🧒 وضع خالد</span>
+  </label>
+</header>
+
+<main>
+<!-- ============ احسب ============ -->
+<section id="tab-calc" class="page active">
+  <div class="calc-grid">
+    <div class="form">
+
+      <div class="card">
+        <h2><span class="num">1</span> وش بتطبع؟</h2>
+        <div class="templates" id="templates"></div>
+        <div class="row">
+          <label class="field grow">اسم المنتج
+            <input id="jobName" data-job="name" placeholder="مثلاً: ميدالية اسم خالد">
+          </label>
+          <label class="field emoji-field">رمز
+            <input id="jobEmoji" data-job="emoji" maxlength="4">
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">2</span> عندك ملف من الطابعة؟ <small>(اختياري)</small></h2>
+        <label class="drop" id="drop">
+          <input type="file" id="fileInput" accept=".3mf,.gcode,.gco,.g,.bgcode">
+          <span class="drop-ico">📂</span>
+          <span><b>اسحب ملف 3MF أو G-code هنا</b> أو اضغط تختاره<br>
+          <small>ملف مقطّع من Bambu Studio (Export plate sliced file) يعطينا الجرامات والوقت لحاله</small></span>
+        </label>
+        <div id="fileResult" class="file-result" hidden></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">3</span> 🧵 الفلامنت</h2>
+        <div id="filRows"></div>
+        <button class="btn ghost small" id="addFil">➕ لون / نوع ثاني</button>
+        <div class="row adv">
+          <label class="field">عدد تبديلات الألوان (AMS)
+            <input type="number" min="0" step="1" data-job="colorChanges" inputmode="numeric">
+            <small class="hint">كل تبديلة ترمي تقريباً <b id="purgeHint"></b> جرام (من الإعدادات)</small>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">4</span> ⏱️ وقت الطباعة وعدد القطع</h2>
+        <div class="row">
+          <label class="field">ساعات
+            <input type="number" min="0" step="1" data-job="hours" inputmode="numeric">
+          </label>
+          <label class="field">دقايق
+            <input type="number" min="0" max="59" step="1" data-job="minutes" inputmode="numeric">
+          </label>
+          <div class="field">كم قطعة في الطبعة؟
+            <div class="stepper big">
+              <button data-step="pieces" data-d="-1">−</button>
+              <input type="number" min="1" step="1" data-job="pieces" inputmode="numeric">
+              <button data-step="pieces" data-d="1">+</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint">💡 الجرامات والوقت تكون <b>للطبعة كاملة</b>. لو طبعت 10 ميداليات مع بعض، اكتب 10 ونقسمها حنا.</p>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">5</span> 🔗 الإضافات <small>(للطبعة كاملة)</small></h2>
+        <label class="link-toggle">
+          <input type="checkbox" id="linkExtras">
+          <span class="sw"></span>
+          <span><b>🔗 اربط الإضافات بعدد القطع</b><small id="linkHint"></small></span>
+        </label>
+        <div class="extras" id="extrasPick"></div>
+        <p class="hint">تقدر تعدّل الأسعار أو تضيف أشياء جديدة من ⚙️ الإعدادات</p>
+      </div>
+
+      <div class="card adv">
+        <h2><span class="num">6</span> 🛠️ شغل اليد</h2>
+        <div class="row">
+          <label class="field">تجهيز الطبعة (دقايق)
+            <input type="number" min="0" step="1" data-job="setupMin" inputmode="numeric">
+            <small class="hint">تنظيف الصحن، تحميل الملف، نزع الطبعة — مرة وحدة للطبعة</small>
+          </label>
+          <label class="field">تنظيف وتركيب كل قطعة (دقايق)
+            <input type="number" min="0" step="0.5" data-job="perPieceMin" inputmode="decimal">
+            <small class="hint">قص الزوائد، تركيب الحلقة أو السويتش، التغليف</small>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">7</span> 💰 كم تبي تربح؟</h2>
+        <div class="margin-box">
+          <input type="range" id="marginRange" min="0" max="300" step="5" data-job="margin">
+          <div class="margin-val"><b id="marginVal">50</b>% فوق التكلفة</div>
+        </div>
+        <div class="margin-presets">
+          <button data-margin="30">😐 ربح قليل 30%</button>
+          <button data-margin="60">🙂 زين 60%</button>
+          <button data-margin="100">😎 ضعف التكلفة 100%</button>
+          <button data-margin="150">🤑 150%</button>
+        </div>
+        <div class="margin-live">
+          <div><span>سعر الحبة</span><b id="mlPrice">0</b><small>ربحك <i id="mlProfit">0</i></small></div>
+          <div id="mlBatchBox"><span>الطبعة كاملة (<i id="mlN">0</i> قطعة)</span><b id="mlBatch">0</b><small>ربحك <i id="mlBatchProfit">0</i></small></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- النتيجة -->
+    <aside class="result">
+      <div class="price-card">
+        <div class="pc-label">سعر بيع القطعة</div>
+        <div class="pc-price"><span id="rPrice">0</span> <small>ر.س</small></div>
+        <div class="pc-sub">
+          <div><span>تكلفتها عليك</span><b id="rCost">0</b></div>
+          <div class="profit"><span>ربحك فيها</span><b id="rProfit">0</b></div>
+        </div>
+        <div class="pc-batch" id="rBatch" hidden>
+          <div class="pb-title">📦 الطبعة كاملة — <b id="bN">0</b> قطعة</div>
+          <div class="pc-sub">
+            <div><span>تبيعها كلها بـ</span><b id="bPrice">0</b></div>
+            <div><span>تكلفتها كلها</span><b id="bCost">0</b></div>
+            <div class="profit"><span>ربحك كله</span><b id="bProfit">0</b></div>
+          </div>
+        </div>
+        <div class="pc-msg" id="rMsg"></div>
+      </div>
+
+      <div class="card tight">
+        <h3>وين تروح الفلوس؟ <small>(لكل قطعة)</small></h3>
+        <div class="bar" id="rBar"></div>
+        <ul class="breakdown" id="rBreak"></ul>
+        <details class="adv details">
+          <summary>تفاصيل الحساب للطبعة كاملة</summary>
+          <ul class="breakdown small" id="rPlate"></ul>
+        </details>
+      </div>
+
+      <div class="card tight">
+        <h3>🧺 سعر الجملة</h3>
+        <table class="tiers">
+          <thead><tr><th>الكمية</th><th>خصم</th><th>سعر الحبة</th><th>المجموع</th><th>ربحك</th></tr></thead>
+          <tbody id="rTiers"></tbody>
+        </table>
+        <div class="row custom-qty">
+          <label class="field">كمية ثانية
+            <input type="number" min="1" id="customQty" value="15" inputmode="numeric">
+          </label>
+          <label class="field">خصم %
+            <input type="number" min="0" max="90" id="customDisc" value="10" inputmode="decimal">
+          </label>
+          <div class="field cq-out" id="customOut"></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="saveProd">💾 احفظ المنتج</button>
+        <button class="btn ghost" id="copyPrice">📋 انسخ السعر</button>
+        <button class="btn ghost" id="newJob">🆕 جديد</button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ منتجاتي ============ -->
+<section id="tab-products" class="page">
+  <div class="card">
+    <div class="list-head">
+      <h2>📦 منتجاتي المسعّرة</h2>
+      <div class="list-tools">
+        <input id="prodSearch" placeholder="🔍 دوّر…">
+        <button class="btn ghost small" id="exportBtn">⬇️ نسخة احتياطية</button>
+        <label class="btn ghost small">⬆️ استرجاع<input type="file" id="importFile" accept=".json" hidden></label>
+      </div>
+    </div>
+    <div class="products" id="products"></div>
+    <p class="empty" id="prodEmpty">ما حفظت شي للحين. سعّر منتج من 🧮 احسب واضغط 💾 احفظ.</p>
+  </div>
+</section>
+
+<!-- ============ الإعدادات ============ -->
+<section id="tab-settings" class="page">
+  <p class="settings-note">👨 هذي إعدادات أبوك — كل الأرقام تنحفظ في هذا الجهاز لحالها.</p>
+  <div class="settings-grid">
+    <div class="card">
+      <h2>🖨️ الطابعة والكهرباء</h2>
+      <div class="row wrap">
+        <label class="field">قدرة الطابعة (واط)
+          <input type="number" min="0" data-set="watts">
+          <small class="hint">متوسط الاستهلاك وقت الطباعة (Bambu A1 تقريباً 95–120 واط، X1/P1 مع السرير الحار 150–200)</small>
+        </label>
+        <label class="field">سعر الكيلوواط ساعة (ر.س)
+          <input type="number" min="0" step="0.01" data-set="tariff">
+          <small class="hint">التعرفة السكنية بالسعودية 0.18 لأول 6000 ك.و.س بالشهر، و 0.30 بعدها</small>
+        </label>
+        <label class="field">سعر الطابعة (ر.س)
+          <input type="number" min="0" data-set="printerPrice">
+        </label>
+        <label class="field">عمرها المتوقع (ساعة طباعة)
+          <input type="number" min="1" data-set="lifeHours">
+        </label>
+        <label class="field">صيانة لكل ساعة (ر.س)
+          <input type="number" min="0" step="0.01" data-set="maintPerHour">
+          <small class="hint">نوزلات، صحون، سيور، زيت… تقريب</small>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>👷 الشغل والربح</h2>
+      <div class="row wrap">
+        <label class="field">سعر ساعة الشغل (ر.س)
+          <input type="number" min="0" data-set="laborRate">
+        </label>
+        <label class="field">نسبة فشل الطباعة %
+          <input type="number" min="0" max="90" data-set="failRate">
+          <small class="hint">من كل 100 طبعة كم تخرب؟ نزيد تكلفة الطباعة بهالنسبة</small>
+        </label>
+        <label class="field">الهدر لكل تبديلة لون (جرام)
+          <input type="number" min="0" step="0.1" data-set="purgePerChange">
+          <small class="hint">الـ purge + نصيبها من برج التنظيف (prime tower)</small>
+        </label>
+        <label class="field">الربح الافتراضي %
+          <input type="number" min="0" data-set="margin">
+        </label>
+        <label class="field">تقريب السعر
+          <select data-set="rounding">
+            <option value="none">بدون تقريب</option>
+            <option value="0.5">لأقرب نص ريال</option>
+            <option value="1">لأقرب ريال</option>
+            <option value="5">لأقرب 5 ريال</option>
+            <option value="9">ينتهي بـ 9 (19، 29…)</option>
+          </select>
+          <small class="hint">التقريب دايماً لفوق، عشان ما تخسر</small>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🧵 أنواع الفلامنت</h2>
+      <table class="edit-table">
+        <thead><tr><th>النوع</th><th>سعر البكرة</th><th>وزنها (جم)</th><th>سعر الجرام</th><th></th></tr></thead>
+        <tbody id="filTable"></tbody>
+      </table>
+      <button class="btn ghost small" id="addFilType">➕ نوع جديد</button>
+    </div>
+
+    <div class="card">
+      <h2>🔗 الإضافات وأسعارها</h2>
+      <table class="edit-table">
+        <thead><tr><th>رمز</th><th>الاسم</th><th>سعر الحبة</th><th></th></tr></thead>
+        <tbody id="extraTable"></tbody>
+      </table>
+      <button class="btn ghost small" id="addExtra">➕ إضافة جديدة</button>
+    </div>
+
+    <div class="card">
+      <h2>🧺 خصومات الجملة</h2>
+      <table class="edit-table">
+        <thead><tr><th>من كمية</th><th>خصم %</th><th></th></tr></thead>
+        <tbody id="tierTable"></tbody>
+      </table>
+      <button class="btn ghost small" id="addTier">➕ شريحة</button>
+    </div>
+
+    <div class="card danger-zone">
+      <h2>♻️ إرجاع الأصل</h2>
+      <p>يرجع كل الإعدادات للقيم الافتراضية (المنتجات المحفوظة ما تنمسح).</p>
+      <button class="btn danger" id="resetSettings">إرجاع الإعدادات الافتراضية</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<button class="mini" id="mini" title="شوف التفاصيل">
+  <span>سعر القطعة</span><b><span id="mPrice">0</span> ر.س</b><span class="mp">ربحك <b id="mProfit">0</b></span>
+</button>
+<div class="toast" id="toast"></div>
+
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
