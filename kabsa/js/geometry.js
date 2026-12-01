@@ -107,24 +107,15 @@ function capSolid(K, cap, adv, capSlot, regions, covered, reliefs, addPart, key 
     addPart('cap', top.skirtSlot ?? capSlot, skirt, key);
     const R = top.round;
     const taper = top.taper || 0; // keyboard keycaps: sides lean inward toward the top
-    let shape = top.shape;
-    if (taper > 0) {
-      const tSteps = 6, z0 = top.z, z1 = bodyTop - R;
-      body = null;
-      for (let i = 0; i < tSteps; i++) {
-        const layer = K.off(top.shape, -taper * (i + 0.5) / tSteps, 48);
-        body = K.add(body, K.ext(layer, z0 + (z1 - z0) * i / tSteps, z0 + (z1 - z0) * (i + 1) / tSteps + 0.001));
-      }
-      shape = K.off(top.shape, -taper, 48);
-    } else {
-      body = K.ext(shape, top.z, bodyTop - R + 0.001);
-    }
-    const steps = 4;
+    // straight (or leaning) sides, then a quarter-round top edge: smooth loft through the outlines
+    const shape = taper > 0 ? K.off(top.shape, -taper, 48) : top.shape;
+    const layers = [{ cs: top.shape, z: top.z }, { cs: shape, z: bodyTop - R }];
+    const steps = 6;
     for (let i = 1; i <= steps; i++) {
-      const f = i / steps, inset = R * (1 - Math.sqrt(Math.max(0, 1 - f * f)));
-      const layer = K.off(shape, -inset, 48);
-      body = K.T(body.add(K.ext(layer, bodyTop - R + (i - 1) * R / steps, bodyTop - R + i * R / steps + 0.001)));
+      const t = (i / steps) * (Math.PI / 2);
+      layers.push({ cs: K.off(shape, -R * (1 - Math.cos(t)), 48), z: bodyTop - R + R * Math.sin(t) });
     }
+    body = loft(K, layers);
     body = K.T(K.T(body.subtract(K.ext(recess, -0.01, MX.recessDepth))).subtract(crossCut));
   } else {
     body = K.ext(cap, 0, bodyTop);
@@ -180,18 +171,34 @@ function unionAll(K, list) {
 
 // Stacked round "tube" ribs round a wall: every rib is a half circle (radius R) seen from the side.
 // `core` is the outline at the bottom of the grooves; the rib tips stand R further out.
+// Smooth solid through outlines at given heights: [{ cs, z }] from bottom to top.
+// Convex outlines are joined with straight sloping walls (hull of each neighbouring pair), so the
+// sides come out smooth instead of stepped; a concave outline falls back to stacked slabs.
+const isConvex = (K, cs) => K.area(K.T(cs.hull())) - K.area(cs) < 0.02 * Math.max(1, K.area(cs) / 100);
+function loft(K, layers) {
+  const e = 0.004;
+  const convex = layers.every(l => isConvex(K, l.cs));
+  const pieces = [];
+  for (let i = 0; i < layers.length - 1; i++) {
+    const a = layers[i], b = layers[i + 1];
+    if (b.z - a.z < 1e-4) continue;
+    if (convex) pieces.push(K.T(K.T(K.ext(a.cs, a.z, a.z + e).add(K.ext(b.cs, b.z - e, b.z))).hull()));
+    else pieces.push(K.ext(K.area(a.cs) < K.area(b.cs) ? a.cs : b.cs, a.z, b.z + 0.001));
+  }
+  return unionAll(K, pieces);
+}
+
 function ribbed(K, core, z0, z1, R, ribs) {
   const n = ribs || Math.max(1, Math.round((z1 - z0) / (2 * R)));
   R = (z1 - z0) / (2 * n);
-  const S = 8, h = (2 * R) / S; // slices per rib (~0.2 mm, a print layer)
-  const rings = [];
-  for (let j = 0; j < S; j++) { const dz = -R + (j + 0.5) * h; rings.push(K.off(core, Math.sqrt(Math.max(0, R * R - dz * dz)), 48)); }
-  const slabs = [];
-  for (let i = 0; i < n; i++) for (let j = 0; j < S; j++) {
-    const a = z0 + i * 2 * R + j * h;
-    slabs.push(K.ext(rings[j], a, Math.min(z1, a + h + 0.002)));
-  }
-  return unionAll(K, slabs);
+  const S = 10; // facets per rib: a smooth half circle seen from the side
+  const ring = [];
+  for (let j = 0; j <= S; j++) { const t = (j / S) * Math.PI; ring.push({ dz: R * (1 - Math.cos(t)), d: R * Math.sin(t) }); }
+  const cache = new Map();
+  const at = (d) => { const k = d.toFixed(4); if (!cache.has(k)) cache.set(k, d < 1e-3 ? core : K.off(core, d, 48)); return cache.get(k); };
+  const layers = [];
+  for (let i = 0; i < n; i++) for (let j = i ? 1 : 0; j <= S; j++) layers.push({ cs: at(ring[j].d), z: z0 + i * 2 * R + ring[j].dz });
+  return loft(K, layers);
 }
 
 // Outside wall of a base: plain, or with the round ribs of the flexi file (tips on `outer`).
@@ -208,6 +215,7 @@ export const FLEX = {
   size: 23, r: 5.55, H: 16.5, pitch: 25, ribs: 10,
   floor: 1.0, hole: 14, notch: 15, notchZ0: 6.6, plateZ0: 8.1, plateTop: 9.5, pocket: 20, pocketR: 4.0,
 };
+const FLEX_CACHE = {};
 // solid from a polygon drawn in the (y, z) plane, stretched along x from x0 to x1
 function yzPrism(K, cs, x0, x1) { return K.T(K.T(K.T(cs.extrude(x1 - x0)).rotate([90, 0, 90])).translate([x0, 0, 0])); }
 const HOOK_SIDE = [[9.5, 3.15], [12.75, 3.15], [15.35, 4.5], [17.2, 4.5], [17.2, 7.0], [15.35, 7.0], [12.75, 8.45], [9.5, 8.45]];
@@ -456,18 +464,13 @@ function azOutline(K, W, cx, d) {
 }
 function azCap(K, W, cx, adv, capSlot, regions, covered, reliefs, addPart, key) {
   const A = AZ;
-  const slabs = [K.ext(azOutline(K, W, cx, 0), 0, A.skirt + 0.001)];
-  const TS = 10;
-  for (let i = 0; i < TS; i++) {
-    const z0 = A.skirt + ((A.taperTop - A.skirt) * i) / TS, z1 = A.skirt + ((A.taperTop - A.skirt) * (i + 1)) / TS;
-    slabs.push(K.ext(azOutline(K, W, cx, (A.taper * (i + 0.5)) / TS), z0, z1 + 0.001));
-  }
-  const CS = 4;
-  for (let i = 0; i < CS; i++) {
-    const z0 = A.taperTop + ((A.H - A.taperTop) * i) / CS, z1 = A.taperTop + ((A.H - A.taperTop) * (i + 1)) / CS;
-    slabs.push(K.ext(azOutline(K, W, cx, A.taper + (A.chamfer * (i + 0.5)) / CS), z0, Math.min(A.H, z1 + 0.001)));
-  }
-  let body = unionAll(K, slabs);
+  // smooth sides: straight skirt, one even slope, then the chamfer round the top (one convex hull)
+  const base = azOutline(K, W, cx, 0);
+  let body = K.T(K.T(unionAll(K, [
+    K.ext(base, 0, A.skirt),
+    K.ext(azOutline(K, W, cx, A.taper), A.taperTop - 0.004, A.taperTop),
+    K.ext(azOutline(K, W, cx, A.taper + A.chamfer), A.H - 0.004, A.H),
+  ])).hull());
   const face = azOutline(K, W, cx, A.taper + A.chamfer);
   const inlay = Math.min(1.2, Math.max(0.4, adv.inlay));
   const bodyTop = A.H - inlay;
@@ -553,7 +556,11 @@ export function buildKeyStrip(spec) {
       const sorted = [...xs].sort((a, b) => a - b);
       const kinds = sorted.map((_, i) => `${i < sorted.length - 1 ? 'h' : ''}${i > 0 ? 'p' : ''}`);
       const made = {};
-      for (const k of new Set(kinds)) made[k] = flexiModule(K, { hook: k.includes('h'), pocket: k.includes('p') });
+      for (const k of new Set(kinds)) {
+        // the module never changes: build each kind once and keep it (its own kit, never freed)
+        if (!FLEX_CACHE[k]) { const K2 = kit(); FLEX_CACHE[k] = flexiModule(K2, { hook: k.includes('h'), pocket: k.includes('p') }); }
+        made[k] = FLEX_CACHE[k];
+      }
       const side = spec.attach?.side || 'top';
       const endI = side === 'right' ? sorted.length - 1 : 0;
       const list = sorted.map((x, i) => {
