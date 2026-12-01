@@ -37,7 +37,7 @@ const state = {
   capSlot: 0, baseSlot: 0,
   size: 32, margin: 1.6, reliefs: {},
   attach: { type: 'ring', side: 'top' },
-  baseText: '', baseFont: 'Cairo',
+  baseText: '', baseFont: 'Cairo', texture: 'none',
   adv: { clear: 0.5, stemTol: 0, inlay: 0.8, protrude: 3, wall: 2.2 },
   name: {
     text: 'فهد', font: 'Lalezar', weight: 400, size: 14, thicken: 0.1, shape: 'contour', margin: 2.4, border: true, borderW: 1.4, relief: 0.6,
@@ -45,7 +45,7 @@ const state = {
   },
   fontCat: 'all', fontQuery: '',
   tag: { style: 'stack', puffy: false, outline: 1.6, border: 2.2, baseT: 2.4, midH: 1.0, topH: 1.2, initial: false, initialChar: '', initialFont: 'Bebas Neue', initialSize: 40, groove: true },
-  keys: { colorMode: 'alt', dividers: true, letterSize: 10, relief: 0.6, upper: true, joined: false, shape: 'classic' },
+  keys: { colorMode: 'alt', dividers: true, letterSize: 10, relief: 0.6, upper: true, joined: false, shape: 'classic', flexi: false },
   view: 'assembled',
   result: null,
 };
@@ -733,7 +733,14 @@ const KEY_SHAPE_UI = [
   ['circle', 'دائري', `<circle cx="20" cy="20" r="15" ${KS_FILL}/>`],
   ['hexagon', 'سداسي', `<path d="M35 20 L27.5 33 L12.5 33 L5 20 L12.5 7 L27.5 7 Z" ${KS_FILL}/>`],
   ['triangle', 'مثلث', `<path d="M20 5 L35 33 L5 33 Z" ${KS_FILL}/>`],
+  ['keyboard', 'كيبورد', `<rect x="4" y="4" width="32" height="32" rx="5" ${KS_FILL}/><rect x="9" y="9" width="22" height="22" rx="3" fill="none" stroke="#24132F" stroke-width="1.6"/>`],
+  ['octagon', 'ثماني', `<path d="M14 5 L26 5 L35 14 L35 26 L26 35 L14 35 L5 26 L5 14 Z" ${KS_FILL}/>`],
+  ['heart', 'قلب', `<path d="M20 34 C8 25 4 19 4 13 C4 8 8 5 12.5 5 C16 5 18.5 7 20 10 C21.5 7 24 5 27.5 5 C32 5 36 8 36 13 C36 19 32 25 20 34 Z" ${KS_FILL}/>`],
+  ['flower', 'وردة', `<g ${KS_FILL}><circle cx="20" cy="9.5" r="6"/><circle cx="30.5" cy="17" r="6"/><circle cx="26.5" cy="29.5" r="6"/><circle cx="13.5" cy="29.5" r="6"/><circle cx="9.5" cy="17" r="6"/><circle cx="20" cy="20" r="7" stroke="none"/></g>`],
 ];
+// patterns carved round the outside of the base (names match wallTexture in geometry.js)
+const TEXTURES = [['none', 'بدون'], ['rings', 'حلقات'], ['flutes', 'خطوط طولية'], ['waves', 'أمواج']];
+const textureChips = () => `<div class="ctrl"><span class="lbl">نقش جوانب القاعدة</span><div class="chips">${TEXTURES.map(([v, l]) => `<button class="chip ${(state.texture || 'none') === v ? 'active' : ''}" data-texture="${v}">${l}</button>`).join('')}</div></div>`;
 
 // Arabic name -> English with the usual spelling, plus other spellings to pick from
 let translit = null; // { ar: original Arabic text, words: [{ ar, options, pick }] }
@@ -893,7 +900,9 @@ function renderDesignPanel() {
     `, true);
     bottom += acc('base', 'الشريط', `
       ${range('protrude', 'بروز الأزرار فوق الشريط', 1.5, 5.5, 0.1, state.adv.protrude)}
-      ${toggle('data-dividers', k.dividers, 'فواصل بين الأزرار')}
+      ${toggle('data-flexi', k.flexi, 'فليكسي: كل زر بقاعدة لحاله ومشبوكين بمفصلات تتحرك')}
+      ${k.flexi ? `<p class="note" style="margin:0">ينطبع وهو مركّب جاهز، بدون دعامات وبدون تركيب. بعد الطباعة حرّك القطع يمين ويسار عشان تفك المفصلات.</p>` : toggle('data-dividers', k.dividers, 'فواصل بين الأزرار')}
+      ${textureChips()}
     `, true);
     bottom += attachSection(KEY_SIDES);
     bottom += engraveSection();
@@ -903,6 +912,7 @@ function renderDesignPanel() {
     bottom += acc('base', 'القاعدة', `
       <div class="ctrl"><span class="lbl">لون القاعدة</span>${mode === 'name' ? `<div class="color-row">${colorBtn(3, 'القاعدة')}</div>` : slotChips('base', state.baseSlot)}</div>
       ${range('protrude', 'بروز الغطاء فوق القاعدة', 1.5, 5.5, 0.1, state.adv.protrude)}
+      ${textureChips()}
     `, true);
     bottom += attachSection(SIDES);
     bottom += engraveSection();
@@ -1060,6 +1070,7 @@ designPanel.addEventListener('change', e => {
   else if (t.matches('[data-groove]')) { state.tag.groove = t.checked; scheduleBuild(); }
   else if (t.matches('[data-initial-font]')) { state.tag.initialFont = t.value; loadFont(t.value, fontBy(t.value).def); initialCache = null; scheduleBuild(); }
   else if (t.matches('[data-dividers]')) { state.keys.dividers = t.checked; scheduleBuild(); }
+  else if (t.matches('[data-flexi]')) { state.keys.flexi = t.checked; renderKeepOpen(); scheduleBuild(); }
   else if (t.matches('[data-upper]')) { state.keys.upper = t.checked; keyCache.clear(); scheduleBuild(); }
   else if (t.matches('[data-joined]')) { state.keys.joined = t.checked; scheduleBuild(); }
 });
@@ -1122,6 +1133,10 @@ designPanel.addEventListener('click', e => {
     state.tag.style = t.dataset.tstyle; renderKeepOpen(); scheduleBuild();
   } else if (t.dataset.kcolor) {
     state.keys.colorMode = t.dataset.kcolor; renderKeepOpen(); scheduleBuild();
+  } else if (t.dataset.texture) {
+    state.texture = t.dataset.texture;
+    $$('[data-texture]', designPanel).forEach(b => b.classList.toggle('active', b === t));
+    scheduleBuild();
   } else if (t.dataset.kshape) {
     state.keys.shape = t.dataset.kshape;
     $$('[data-kshape]', designPanel).forEach(b => b.classList.toggle('active', b === t));
@@ -1309,7 +1324,7 @@ const scalePolys = (polys, s) => polys.map(p => p.map(([x, y]) => [x * s, y * s]
 async function makeSpec() {
   const common = {
     capSlot: state.capSlot, baseSlot: state.baseSlot,
-    attach: { ...state.attach }, adv: { ...state.adv },
+    attach: { ...state.attach }, adv: { ...state.adv }, texture: state.texture,
     baseText: await getBaseTextPolys(),
   };
   const rtl = hasArabic(state.name.text);
@@ -1375,7 +1390,7 @@ async function makeSpec() {
       keys.push({ polys, capSlot, letterSlot: 0 });
     }
     return {
-      ...common, kind: 'keys', keys, rtl, grow: n.thicken, dividers: k.dividers, faceInset: joined ? 0.35 : 0.9, keyShape: k.shape || 'classic',
+      ...common, kind: 'keys', keys, rtl, grow: n.thicken, dividers: k.dividers, faceInset: joined ? 0.35 : 0.9, keyShape: k.shape || 'classic', flexi: !!k.flexi,
       reliefs: { 0: k.relief }, baseSlot: 2,
     };
   }

@@ -56,6 +56,8 @@ function kit() {
     // outline that follows the shape: round normally, square for pixel fonts
     ring: (cs, d, square) => T(cs.offset(d, square ? 'Miter' : 'Round', square ? 10 : 2, 48)),
     add: (a, b) => (a ? T(a.add(b)) : b),
+    // upright cylinder / cone from z0 to z1 (radius r0 at the bottom, r1 at the top)
+    cyl: (z0, z1, r0, r1, cx = 0, cy = 0) => T(T(WASM.Manifold.cylinder(z1 - z0, r0, r1, 64, false)).translate([cx, cy, z0])),
     fillHoles(cs) {
       let acc = null;
       for (const p of cs.toPolygons()) { const one = T(new CS([p], 'EvenOdd')); acc = acc ? T(acc.add(one)) : one; }
@@ -104,11 +106,23 @@ function capSolid(K, cap, adv, capSlot, regions, covered, reliefs, addPart, key 
     skirt = K.T(K.T(skirt.subtract(K.ext(recess, -0.01, MX.recessDepth))).subtract(crossCut));
     addPart('cap', top.skirtSlot ?? capSlot, skirt, key);
     const R = top.round;
-    body = K.ext(top.shape, top.z, bodyTop - R + 0.001);
+    const taper = top.taper || 0; // keyboard keycaps: sides lean inward toward the top
+    let shape = top.shape;
+    if (taper > 0) {
+      const tSteps = 6, z0 = top.z, z1 = bodyTop - R;
+      body = null;
+      for (let i = 0; i < tSteps; i++) {
+        const layer = K.off(top.shape, -taper * (i + 0.5) / tSteps, 48);
+        body = K.add(body, K.ext(layer, z0 + (z1 - z0) * i / tSteps, z0 + (z1 - z0) * (i + 1) / tSteps + 0.001));
+      }
+      shape = K.off(top.shape, -taper, 48);
+    } else {
+      body = K.ext(shape, top.z, bodyTop - R + 0.001);
+    }
     const steps = 4;
     for (let i = 1; i <= steps; i++) {
       const f = i / steps, inset = R * (1 - Math.sqrt(Math.max(0, 1 - f * f)));
-      const layer = K.off(top.shape, -inset, 48);
+      const layer = K.off(shape, -inset, 48);
       body = K.T(body.add(K.ext(layer, bodyTop - R + (i - 1) * R / steps, bodyTop - R + i * R / steps + 0.001)));
     }
     body = K.T(K.T(body.subtract(K.ext(recess, -0.01, MX.recessDepth))).subtract(crossCut));
@@ -154,6 +168,63 @@ function attachTab(K, outer, att, opts = {}) {
   }
   if (ang) { tab = K.T(tab.rotate(ang)); holes = K.T(holes.rotate(ang)); }
   return { tab, holes };
+}
+
+// Decorative pattern cut into the outside of a housing wall (between z0 and z1).
+//  rings:  horizontal rounded grooves all the way round (like ribbed bottle caps)
+//  flutes: vertical rounded grooves along the wall (like a column)
+//  waves:  rings that alternate deep / shallow for a softer look
+function wallTexture(K, outer, z0, z1, kind) {
+  if (!kind || kind === 'none' || z1 - z0 < 3) return null;
+  let cut = null;
+  if (kind === 'rings' || kind === 'waves') {
+    const pitch = kind === 'waves' ? 2.4 : 1.7;
+    const bands = [[0.22, 0.42], [0.42, 0.3], [0.6, 0.16]]; // [depth, half height] steps make a round groove
+    const n = Math.floor((z1 - z0 - 1.2) / pitch);
+    const start = z0 + (z1 - z0 - (n - 1) * pitch) / 2;
+    const rings = bands.map(([d]) => K.T(outer.subtract(K.off(outer, -d, 48))));
+    for (let i = 0; i < n; i++) {
+      const zc = start + i * pitch;
+      const deep = kind === 'waves' && i % 2 ? 0.55 : 1;
+      bands.forEach(([, hh], j) => { if (deep < 1 && j === 2) return; cut = K.add(cut, K.ext(rings[j], zc - hh * deep, zc + hh * deep)); });
+    }
+  } else if (kind === 'flutes') {
+    const step = 2.2, rad = 0.6;
+    let dots = null;
+    for (const poly of outer.toPolygons()) {
+      let carry = step / 2;
+      for (let i = 0; i < poly.length; i++) {
+        const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length];
+        const len = Math.hypot(bx - ax, by - ay);
+        while (carry < len) {
+          const t = carry / len;
+          dots = K.add(dots, K.circle(rad, ax + (bx - ax) * t, ay + (by - ay) * t));
+          carry += step;
+        }
+        carry -= len;
+      }
+    }
+    if (dots) cut = K.ext(dots, z0 + 1.2, z1 - 1.2);
+  }
+  return cut;
+}
+
+// Print-in-place hinge between two neighbouring key housings (vertical pin, turns left/right).
+// Left housing carries a ring at the bottom, right housing carries a pin that drops through it
+// plus an arm over the ring. Gaps are 0.45-0.6 mm so nothing fuses; a foot cone keeps the pin in.
+const HINGE = { pin: 1.6, hole: 2.05, ringR: 4.0, inWall: 1.6, gapToWall: 0.5, armW: 3.4 };
+HINGE.gap = HINGE.ringR - HINGE.inWall + HINGE.ringR + HINGE.gapToWall; // space between housings
+function hingeParts(K, leftEdge, rightEdge, wallTop) {
+  const H = HINGE;
+  const hx = leftEdge + H.ringR - H.inWall;
+  const h1 = Math.max(6, wallTop - 4.6);            // ring height
+  const armZ0 = h1 + 0.5, armZ1 = Math.min(wallTop - 0.4, armZ0 + 3.4);
+  const ring = K.cyl(0, h1, H.ringR, H.ringR, hx, 0);
+  const hole = K.T(K.cyl(-0.01, h1 + 0.01, H.hole, H.hole, hx, 0).add(K.cyl(-0.01, 1.0, H.hole + 1.0, H.hole, hx, 0)));
+  let pin = K.T(K.cyl(0, armZ1, H.pin, H.pin, hx, 0).add(K.cyl(0, 0.85, H.pin + 0.85, H.pin, hx, 0)));
+  const arm = K.ext(K.T(K.rrect(rightEdge + 1.2 - hx, H.armW, 0, (hx + rightEdge + 1.2) / 2, 0).add(K.circle(H.armW / 2, hx, 0))), armZ0, armZ1);
+  pin = K.T(pin.add(arm));
+  return { ring, hole, pin };
 }
 
 function engraveBottom(K, outer, polys) {
@@ -275,6 +346,8 @@ export function buildClicker(spec) {
     const outer = K.off(cap, adv.clear + adv.wall, 64);
     const cup = K.off(cap, adv.clear, 64);
     let base = K.ext(outer, 0, wallTop);
+    const tex = wallTexture(K, outer, 0, wallTop, spec.texture);
+    if (tex) base = K.T(base.subtract(tex));
     const attachH = 3.6;
     const att = attachTab(K, outer, spec.attach);
     if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
@@ -317,6 +390,39 @@ export const KEY_SHAPES = {
     k: 0.6, dy: -0.1,
     make: (K, s, x) => roundCorners(K, polyCS(K, [[x, s * 0.5], [x - s * 0.5, -s * 0.42], [x + s * 0.5, -s * 0.42]]), 2.4),
   },
+  // like a real keyboard keycap (A-Z set): square, sides leaning in, flat top
+  keyboard: { k: 0.8, dy: 0, taper: 1.8, sameSkirt: true, make: (K, s, x) => K.rrect(s, s, 2.6, x, 0) },
+  octagon: {
+    k: 0.88, dy: 0,
+    make: (K, s, x) => {
+      const R = s / 2 / Math.cos(Math.PI / 8), pts = [];
+      for (let a = 0; a < 8; a++) { const t = Math.PI / 8 + (a * Math.PI) / 4; pts.push([x + R * Math.cos(t), R * Math.sin(t)]); }
+      return roundCorners(K, polyCS(K, pts), 1.2);
+    },
+  },
+  heart: {
+    k: 0.62, dy: 0.02,
+    make: (K, s, x) => {
+      const pts = [];
+      for (let i = 0; i < 96; i++) {
+        const t = (i / 96) * Math.PI * 2;
+        pts.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]);
+      }
+      const k = s / 33; // the curve is ~33 units wide
+      return roundCorners(K, polyCS(K, pts.map(([px, py]) => [x + px * k, py * k + s * 0.04])), 0.8);
+    },
+  },
+  flower: {
+    k: 0.7, dy: 0,
+    make: (K, s, x) => {
+      let f = K.circle(s * 0.3, x, 0);
+      for (let i = 0; i < 8; i++) {
+        const t = (i * Math.PI) / 4;
+        f = K.T(f.add(K.circle(s * 0.2, x + Math.cos(t) * s * 0.29, Math.sin(t) * s * 0.29)));
+      }
+      return f;
+    },
+  },
 };
 // spec.keys: [{ polys (letter outline, mm, centred), capSlot, letterSlot }]
 export function buildKeyStrip(spec) {
@@ -324,9 +430,11 @@ export function buildKeyStrip(spec) {
   const adv = { ...ADV, ...spec.adv };
   try {
     const N = spec.keys.length;
-    const pitch = MX.pitch;
     const s = spec.capSize || 18.2;
     const r = spec.capRadius ?? 2.6;
+    const flexi = !!spec.flexi && N > 1;
+    const modW = s + 2 * adv.clear + 2 * adv.wall; // one housing (flexi: every key has its own)
+    const pitch = flexi ? modW + HINGE.gap : MX.pitch;
     const C = collector(K);
     const xs = spec.keys.map((_, i) => (spec.rtl ? (N - 1) / 2 - i : i - (N - 1) / 2) * pitch);
     let maxRelief = 0, capTop = 0;
@@ -345,17 +453,19 @@ export function buildKeyStrip(spec) {
         cs = K.T(cs.translate([xs[i], ks.dy * s]));
         layers.push({ slot: k.letterSlot, cs, kind: 'art' });
       }
-      const faceTop = K.off(topShape, -ROUND, 48);
+      const faceTop = K.off(topShape, -(ROUND + (ks.taper || 0)), 48);
       const face = K.off(faceTop, -Math.max(0, (spec.faceInset ?? 0.9) - 0.5), 32); // keep the letter off the edge
       const { regions, covered } = partition(K, face, layers);
       const res = capSolid(K, cap, adv, k.capSlot, regions, covered, spec.reliefs, C.addPart, i,
         kind === 'classic'
           ? { shape: topShape, z: 0.6, round: ROUND, face: faceTop }
-          : { shape: topShape, z: splitZ, round: ROUND, face: faceTop, skirtSlot: spec.baseSlot });
+          : ks.sameSkirt
+            ? { shape: topShape, z: MX.recessDepth + 0.05, round: 0.5, face: faceTop, taper: ks.taper }
+            : { shape: topShape, z: splitZ, round: ROUND, face: faceTop, skirtSlot: spec.baseSlot });
       capTop = res.capTop; maxRelief = Math.max(maxRelief, res.maxRelief);
     });
     // shaped tops start above the square skirt: show only the shaped part above the housing
-    if (kind !== 'classic') adv.protrude = Math.min(adv.protrude, capTop - splitZ);
+    if (kind !== 'classic' && !ks.sameSkirt) adv.protrude = Math.min(adv.protrude, capTop - splitZ);
 
     const span = (N - 1) * pitch;
     const plateZ0 = MX.floorT + MX.lowerH;
@@ -363,26 +473,67 @@ export function buildKeyStrip(spec) {
     const capZ = plateTop + MX.stemTop - MX.crossDepth;
     const protrude = Math.max(1.2, Math.min(capTop - 0.6, adv.protrude));
     const wallTop = capZ + capTop - protrude;
-    const cup = K.rrect(span + s + 2 * adv.clear, s + 2 * adv.clear, r + adv.clear);
-    const outer = K.off(cup, adv.wall, 64);
-    let base = K.ext(outer, 0, wallTop);
     const attachH = Math.min(6, wallTop);
-    const att = attachTab(K, outer, spec.attach);
-    if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
-    base = K.T(base.subtract(K.ext(K.rrect(span + MX.lowerCav, MX.lowerCav, 0.6), MX.floorT, plateZ0 + 0.001)));
-    let holes = null;
-    for (const x of xs) holes = K.add(holes, K.rrect(MX.plateHole, MX.plateHole, 0.3, x, 0));
-    base = K.T(base.subtract(K.ext(holes, plateZ0 - 0.01, plateTop + 0.01)));
-    // thin dividers between the keys keep each cap guided
-    let pocket = cup;
-    if (spec.dividers && N > 1) {
-      let walls = null;
-      for (let i = 0; i < N - 1; i++) walls = K.add(walls, K.rrect(Math.max(0.4, pitch - s - 2 * adv.clear), s, 0, (xs[i] + xs[i + 1]) / 2, 0));
-      pocket = K.T(cup.subtract(walls));
+    let base, outer, engraveOuter;
+    if (flexi) {
+      // one housing per key, chained by print-in-place hinges: the strip bends like a snake
+      const sorted = [...xs].sort((a, b) => a - b);
+      const cupOf = (x) => K.rrect(s + 2 * adv.clear, s + 2 * adv.clear, r + adv.clear, x, 0);
+      const mods = sorted.map((x) => {
+        const o = K.off(cupOf(x), adv.wall, 64);
+        let m = K.ext(o, 0, wallTop);
+        const tex = wallTexture(K, o, 0, wallTop, spec.texture);
+        if (tex) m = K.T(m.subtract(tex));
+        return { x, o, m };
+      });
+      outer = null;
+      for (const md of mods) outer = K.add(outer, md.o);
+      // the ring belongs to the left housing, the pin + arm to the right one
+      const pins = [];
+      for (let i = 0; i < mods.length - 1; i++) {
+        const h = hingeParts(K, mods[i].x + modW / 2, mods[i + 1].x - modW / 2, wallTop);
+        mods[i].m = K.T(K.T(mods[i].m.add(h.ring)).subtract(h.hole));
+        pins.push({ i: i + 1, pin: h.pin });
+      }
+      for (const p of pins) mods[p.i].m = K.T(mods[p.i].m.add(p.pin));
+      // hanging tab on an end housing (top/bottom: the first one; left/right: that end)
+      const side = spec.attach?.side || 'top';
+      const end = side === 'right' ? mods[mods.length - 1] : mods[0];
+      const att = attachTab(K, end.o, spec.attach, { alongCenter: side === 'bottom' ? -end.x : side === 'top' ? end.x : 0 });
+      if (att) end.m = K.T(K.T(end.m.add(K.ext(att.tab, 0, attachH))).subtract(K.ext(att.holes, -0.01, attachH + 0.01)));
+      base = null;
+      for (const md of mods) {
+        let m = md.m;
+        m = K.T(m.subtract(K.ext(K.rrect(MX.lowerCav, MX.lowerCav, 0.6, md.x, 0), MX.floorT, plateZ0 + 0.001)));
+        m = K.T(m.subtract(K.ext(K.rrect(MX.plateHole, MX.plateHole, 0.3, md.x, 0), plateZ0 - 0.01, plateTop + 0.01)));
+        m = K.T(m.subtract(K.ext(cupOf(md.x), plateTop, wallTop + 0.01)));
+        base = K.add(base, m);
+      }
+      engraveOuter = mods[Math.floor((mods.length - 1) / 2)].o;
+    } else {
+      const cup = K.rrect(span + s + 2 * adv.clear, s + 2 * adv.clear, r + adv.clear);
+      outer = K.off(cup, adv.wall, 64);
+      engraveOuter = outer;
+      base = K.ext(outer, 0, wallTop);
+      const tex = wallTexture(K, outer, 0, wallTop, spec.texture);
+      if (tex) base = K.T(base.subtract(tex));
+      const att = attachTab(K, outer, spec.attach);
+      if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
+      base = K.T(base.subtract(K.ext(K.rrect(span + MX.lowerCav, MX.lowerCav, 0.6), MX.floorT, plateZ0 + 0.001)));
+      let holes = null;
+      for (const x of xs) holes = K.add(holes, K.rrect(MX.plateHole, MX.plateHole, 0.3, x, 0));
+      base = K.T(base.subtract(K.ext(holes, plateZ0 - 0.01, plateTop + 0.01)));
+      // thin dividers between the keys keep each cap guided
+      let pocket = cup;
+      if (spec.dividers && N > 1) {
+        let walls = null;
+        for (let i = 0; i < N - 1; i++) walls = K.add(walls, K.rrect(Math.max(0.4, pitch - s - 2 * adv.clear), s, 0, (xs[i] + xs[i + 1]) / 2, 0));
+        pocket = K.T(cup.subtract(walls));
+      }
+      base = K.T(base.subtract(K.ext(pocket, plateTop, wallTop + 0.01)));
+      if (att) base = K.T(base.subtract(K.ext(att.holes, -0.01, attachH + 0.01)));
     }
-    base = K.T(base.subtract(K.ext(pocket, plateTop, wallTop + 0.01)));
-    if (att) base = K.T(base.subtract(K.ext(att.holes, -0.01, attachH + 0.01)));
-    const eng = engraveBottom(K, outer, spec.baseText);
+    const eng = engraveBottom(K, engraveOuter, spec.baseText);
     if (eng) base = K.T(base.subtract(eng));
     C.addPart('base', spec.baseSlot, base);
 
