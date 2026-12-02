@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@200;300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=38f1ed936f">
 </head>
 <body data-sar-icon style="color:#2b2722">
 <div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
@@ -55,6 +55,38 @@
           <label class="field emoji-field">رمز
             <input id="jobEmoji" data-job="emoji" maxlength="4">
           </label>
+        </div>
+      </div>
+
+      <div class="card ck-card">
+        <h2><span class="num">2</span> كم كليكر في الميدالية؟ <small>للميداليات بالاسم</small></h2>
+        <p class="hint ck-lead">كل الحسابات تحت لكليكر واحد (حرف واحد). اكتب الاسم ونحسب كم حرف، ونضرب التكلفة فيه.</p>
+        <div class="row">
+          <label class="field grow">الاسم
+            <input id="ckName" data-job="ckName" placeholder="مثلاً: شهد أو عبدالرحمن" autocomplete="off">
+          </label>
+          <div class="field ck-mode-field">الحروف
+            <div class="ck-modes" role="group" aria-label="لغة الحروف">
+              <button type="button" data-ckmode="ar">عربي</button>
+              <button type="button" data-ckmode="en">English</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" id="ckEnRow" hidden>
+          <label class="field grow">بالإنجليزي (تقدر تعدّله)
+            <input id="ckEn" data-job="ckEn" dir="ltr" autocomplete="off">
+          </label>
+        </div>
+        <div class="ck-keys" id="ckKeys"></div>
+        <div class="row ck-count">
+          <div class="field">عدد الكليكرات
+            <div class="stepper big">
+              <button data-step="clickers" data-d="-1" aria-label="أقل">−</button>
+              <input type="number" min="1" step="1" data-job="clickers" inputmode="numeric">
+              <button data-step="clickers" data-d="1" aria-label="أكثر">+</button>
+            </div>
+          </div>
+          <p class="ck-sum" id="ckSum"></p>
         </div>
       </div>
 
@@ -129,7 +161,7 @@
       <div class="card">
         <h2><span class="num">7</span> كم تبي تربح؟</h2>
         <div class="margin-box">
-          <input type="range" id="marginRange" min="0" max="300" step="5" data-job="margin" aria-label="نسبة الربح">
+          <input type="range" id="marginRange" min="0" max="500" step="5" data-job="margin" aria-label="نسبة الربح">
           <div class="margin-val"><b id="marginVal">50</b>% فوق التكلفة</div>
         </div>
         <div class="margin-presets">
@@ -138,6 +170,13 @@
           <button data-margin="100">ضعف التكلفة · 100%</button>
           <button data-margin="150">150%</button>
         </div>
+        <div class="manual-row">
+          <label class="field grow">أو حدد سعر الحبة بنفسك (اختياري)
+            <input type="number" min="0" step="0.5" data-job="manualPrice" inputmode="decimal" placeholder="مثلاً 30">
+          </label>
+          <button type="button" class="btn ghost small" id="clearManual">رجّع للحساب</button>
+        </div>
+        <p class="hint" id="manualNote"></p>
         <div class="margin-live">
           <div><span>سعر الحبة</span><b id="mlPrice">0</b><small>ربحك <i id="mlProfit">0</i></small></div>
           <div id="mlBatchBox"><span>الطبعة كاملة (<i id="mlN">0</i> قطعة)</span><b id="mlBatch">0</b><small>ربحك <i id="mlBatchProfit">0</i></small></div>
@@ -322,9 +361,10 @@
 </button>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="pixel.js"></script>
-<script src="../parse.js"></script>
-<script src="../app.js"></script>
-<script src="fx.js"></script>
+<script src="pixel.js?v=38f1ed936f"></script>
+<script src="../translit.js?v=38f1ed936f"></script>
+<script src="../parse.js?v=38f1ed936f"></script>
+<script src="../app.js?v=38f1ed936f"></script>
+<script src="fx.js?v=38f1ed936f"></script>
 </body>
 </html>

@@ -209,9 +209,12 @@
     const per = x => x / pieces;
     const laborMin = num(job.setupMin) / pieces + num(job.perPieceMin);
     const labor = laborMin / 60 * num(s.laborRate);
+    // كليكرات بالاسم: السويتش لكل حرف، والحلقة والكيس وغيرها مرة وحدة للميدالية
+    const units = Math.max(1, Math.round(num(job.clickers)) || 1);
+    const perClicker = e => e.id === 'mx' || e.perClicker;
     let extras = 0; const extraLines = [];
     for (const e of s.extras) {
-      const q = num((job.extras || {})[e.id]);
+      const q = num((job.extras || {})[e.id]) * (perClicker(e) ? units : 1);
       if (q > 0) { extras += q * num(e.price); extraLines.push({ name: e.name, q, c: q * num(e.price) }); }
     }
     if (job.exTotal) extras /= pieces; // الكمية للطبعة كاملة → نقسمها على القطع
@@ -224,10 +227,13 @@
       { key: 'extras', label: 'الإضافات', sub: extraLines.map(l => l.name + (l.q > 1 ? ' ×' + l.q : '')).join('، '), v: extras, color: 'var(--c3)' },
       { key: 'labor', label: 'شغل اليد', sub: fmt(laborMin, 1) + ' دقيقة', v: labor, color: 'var(--c5)' }
     ];
+    // ميدالية كليكرات بالاسم: الطباعة وشغل اليد لكليكر (حرف) واحد، ونضربها في عدد الحروف
+    if (units > 1) parts.forEach(p => { if (p.key !== 'extras') p.v *= units; });
     const cost = parts.reduce((a, p) => a + p.v, 0);
     const raw = cost * (1 + num(job.margin) / 100);
-    const price = roundPrice(raw, s.rounding);
-    return { hours, pieces, grams, filLines, purgeG, kwh, filCost, purgeCost, elec, wear, maint, plateBase, failCost, plateTotal, labor, laborMin, extras, parts, cost, raw, price, profit: price - cost };
+    const manual = num(job.manualPrice);
+    const price = manual > 0 ? manual : roundPrice(raw, s.rounding);
+    return { hours, pieces, grams, filLines, purgeG, kwh, filCost, purgeCost, elec, wear, maint, plateBase, failCost, plateTotal, labor, laborMin, extras, parts, cost, raw, price, units, manual: manual > 0, profit: price - cost };
   }
 
   function ceilTo(x, step) { return Math.ceil(x / step - 1e-9) * step; }
@@ -285,6 +291,33 @@
     $('#purgeHint').textContent = fmt(num(S.purgePerChange), 1);
   }
 
+  // ---------- كم كليكر (حرف) في الميدالية ----------
+  const HARAKAT = /[\u064B-\u0652\u0640]/g;
+  const isAr = c => /[\u0621-\u064A]/.test(c);
+  function lettersOf(text, mode) {
+    if (mode === 'en') return [...text].filter(c => /[A-Za-z]/.test(c)).map(c => c.toUpperCase());
+    return [...text.replace(HARAKAT, '')].filter(isAr);
+  }
+  function englishOf(name) {
+    try { return window.Translit ? window.Translit.toEnglish(name).text : name; } catch (e) { return name; }
+  }
+  function clickText() { return (J.ckMode || 'ar') === 'en' ? (J.ckEn || '') : (J.ckName || ''); }
+  function renderClickers(r) {
+    const box = $('#ckKeys'); if (!box) return;
+    const mode = J.ckMode || 'ar';
+    $$('[data-ckmode]').forEach(b => b.classList.toggle('on', b.dataset.ckmode === mode));
+    const en = $('#ckEnRow'); if (en) en.hidden = mode !== 'en';
+    const chars = lettersOf(clickText(), mode);
+    box.dir = mode === 'en' ? 'ltr' : 'rtl';
+    box.innerHTML = chars.length ? chars.map(c => `<span class="kc">${esc(c)}</span>`).join('') : '<span class="hint">اكتب الاسم ونعدّ الحروف لك</span>';
+    const sum = $('#ckSum');
+    if (sum) sum.innerHTML = r.units > 1 ? `الميدالية فيها <b>${r.units}</b> كليكرات، وتكلفتها كلها <b>${fmt(r.cost)}</b> ريال` : 'كليكر واحد (سعر حرف واحد)';
+  }
+  function syncClickersFromName() {
+    const n = lettersOf(clickText(), J.ckMode || 'ar').length;
+    if (n > 0) J.clickers = n;
+  }
+
   function renderAll() {
     renderTemplates(); renderFilRows(); renderExtrasPick(); fillJobInputs(); renderResult();
   }
@@ -294,6 +327,7 @@
     $('#rPrice').textContent = fmt(r.price);
     $('#rCost').textContent = fmtR(r.cost);
     $('#rProfit').textContent = fmtR(r.profit);
+    $('#rProfit').parentElement.classList.toggle('neg', r.profit < 0);
     $('#mPrice').textContent = fmt(r.price);
     $('#mProfit').textContent = fmtR(r.profit);
     const msg = $('#rMsg');
@@ -302,8 +336,12 @@
     else if (r.profit <= 0) { msg.textContent = '⚠️ بهالسعر تخسر! زيد الربح'; msg.classList.add('bad'); }
     else {
       const n = r.pieces > 1 ? r.pieces : 10;
-      msg.textContent = `كل قطعة تكسب منها ${fmtR(r.profit)} ريال — لو بعت ${n} تكسب ${fmtR(r.profit * n)} ريال`;
+      msg.textContent = (r.manual ? `سعر يدوي — ربحك ${Math.round((r.price / r.cost - 1) * 100)}% فوق التكلفة. ` : '')
+        + `كل قطعة تكسب منها ${fmtR(r.profit)} ريال — لو بعت ${n} تكسب ${fmtR(r.profit * n)} ريال`;
     }
+    const mr = $('#manualNote');
+    if (mr) mr.textContent = r.manual ? `بالحساب كان بيطلع ${fmt(roundPrice(r.raw, S.rounding))} ريال (ربح ${num(J.margin)}%)` : '';
+    renderClickers(r);
     // معاينة السعر تحت شريط الربح مباشرة
     $('#mlPrice').innerHTML = sar(r.price);
     $('#mlProfit').innerHTML = sar(r.profit);
@@ -327,7 +365,7 @@
       `<li><span class="sq" style="background:${p.color}"></span><span class="lbl">${p.label}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span><b>${fmt(p.v)}</b></li>`).join('')
       + `<li class="total"><span class="lbl">التكلفة</span><b>${fmt(r.cost)}</b></li>`
       + `<li><span class="lbl">+ ربح ${num(J.margin)}%</span><b>${fmt(r.raw - r.cost)}</b></li>`
-      + (Math.abs(r.price - r.raw) > 0.004 ? `<li><span class="lbl">+ تقريب لسعر حلو</span><b>${fmt(r.price - r.raw)}</b></li>` : '')
+      + (Math.abs(r.price - r.raw) > 0.004 ? `<li><span class="lbl">${r.manual ? 'فرق السعر اليدوي' : '+ تقريب لسعر حلو'}</span><b>${fmt(r.price - r.raw)}</b></li>` : '')
       + `<li class="total"><span class="lbl">سعر البيع</span><b>${fmt(r.price)}</b></li>`;
     $('#rPlate').innerHTML = [
       ['الوقت', fmt(r.hours, 2) + ' ساعة'], ['الجرامات', fmt(r.grams) + ' جم + هدر ' + fmt(r.purgeG) + ' جم'],
@@ -358,6 +396,8 @@
       J[k] = (el.type === 'number' || el.type === 'range') ? el.value : el.value;
       if (k === 'margin') { $('#marginVal').textContent = num(el.value); }
       if (k === 'pieces') { onPiecesChanged(); renderExtrasPick(); }
+      if (k === 'ckName') { J.ckEn = englishOf(J.ckName); const e = $('#ckEn'); if (e) e.value = J.ckEn; syncClickersFromName(); fillJobInputs(); }
+      if (k === 'ckEn') { syncClickersFromName(); fillJobInputs(); }
       renderResult();
     } else if (el.dataset.fil !== undefined) {
       const i = +el.dataset.fil; J.fil[i][el.dataset.fk] = el.dataset.fk === 'g' ? el.value : el.value;
@@ -391,6 +431,12 @@
       setExtraQty(b.dataset.ex, num(J.extras[b.dataset.ex]) + num(b.dataset.d)); renderExtrasPick(); renderResult();
     } else if (b.dataset.delfil !== undefined) {
       J.fil.splice(+b.dataset.delfil, 1); renderFilRows(); renderResult();
+    } else if (b.dataset.ckmode) {
+      J.ckMode = b.dataset.ckmode;
+      if (J.ckMode === 'en' && !J.ckEn) J.ckEn = englishOf(J.ckName || '');
+      syncClickersFromName(); fillJobInputs(); renderResult();
+    } else if (b.id === 'clearManual') {
+      J.manualPrice = ''; fillJobInputs(); renderResult();
     } else if (b.dataset.margin) {
       J.margin = +b.dataset.margin; fillJobInputs(); renderResult();
     } else if (b.dataset.tab) showTab(b.dataset.tab);

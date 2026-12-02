@@ -463,3 +463,28 @@ body.kid .pc-price .sar{font-weight:700}
 .margin-live small{font-size:14px;font-weight:500;color:var(--ink2)}
 .margin-live i{font-weight:700}
 .margin-live .sar{justify-content:center}
+
+
+/* ---------- كم كليكر في الميدالية ---------- */
+.ck-lead{margin:-8px 0 12px}
+.ck-mode-field{flex:0 0 auto}
+.ck-modes{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--s2);border:1px solid var(--line2)}
+.ck-modes button{border:0;background:transparent;padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--ink2);transition:background .25s,color .25s}
+.ck-modes button.on{background:var(--ink);color:#fff}
+body.kid .ck-modes button.on{background:linear-gradient(90deg,#f2875a,#ec7f9e)}
+.ck-keys{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;min-height:44px;align-items:center}
+.ck-keys .kc{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;font-weight:700;font-size:18px;color:var(--ink);
+  background:linear-gradient(#fffefb,#efe7da);box-shadow:inset 0 -4px 0 #d8ccb8,0 2px 4px rgba(60,40,20,.12);animation:kcIn .35s cubic-bezier(.34,1.56,.64,1) both}
+.ck-keys .kc:nth-child(odd){background:linear-gradient(#ffd9c4,#ffb48a);box-shadow:inset 0 -4px 0 #e0855a,0 2px 4px rgba(60,40,20,.12)}
+@keyframes kcIn{from{transform:translateY(6px) scale(.8);opacity:0}}
+.ck-count{align-items:center}
+.ck-count .field{flex:0 0 200px}
+.ck-sum{margin:0;color:var(--ink2);font-size:14px}
+.ck-sum b{color:var(--ink)}
+.manual-row{display:flex;gap:10px;align-items:flex-end;margin-top:16px;flex-wrap:wrap}
+.manual-row .btn{margin-bottom:8px}
+#manualNote:empty{display:none}
+
+/* إصلاحات صغيرة */
+.margin-live b .sar,.margin-live i .sar{font-size:inherit;font-weight:inherit;color:inherit}
+.pc-sub .profit.neg b,.pc-sub .neg b{color:var(--bad)}
