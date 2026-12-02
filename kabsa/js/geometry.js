@@ -220,8 +220,38 @@ const FLEX_CACHE = {};
 function yzPrism(K, cs, x0, x1) { return K.T(K.T(K.T(cs.extrude(x1 - x0)).rotate([90, 0, 90])).translate([x0, 0, 0])); }
 const HOOK_SIDE = [[9.5, 3.15], [12.75, 3.15], [15.35, 4.5], [17.2, 4.5], [17.2, 7.0], [15.35, 7.0], [12.75, 8.45], [9.5, 8.45]];
 function hookOuter(K, dy = 0) {
-  return K.T(K.T(K.circle(3.8, 0, 12.8 + dy).add(K.rrect(10.4, 1.0, 0, 0, 10.9 + dy))).hull());
+  return K.T(K.T(K.circle(4.0, 0, 12.8 + dy).add(K.rrect(10.4, 1.0, 0, 0, 10.9 + dy))).hull());
 }
+// The hook as in the file: a rounded tube bent into a V with a round tip (seen from above),
+// tall where it leaves the wall and thinner toward the tip (seen from the side). Built as a chain of
+// ellipsoids joined by hulls, so every edge is round. It wraps the neighbour's bar, and on the
+// last module it is the loop the key ring goes through.
+function hookTube(K) {
+  const rT = 0.85;                          // half thickness of the tube (seen from above)
+  const C = [0, 13.05], RA = 2.9;           // centre line: arc round the tip
+  const root = [4.35, 10.6];                // where each arm leaves the wall (inside the ribs)
+  // tangent point from the root to the arc
+  const dx = root[0] - C[0], dy = root[1] - C[1], dist = Math.hypot(dx, dy);
+  const a0 = Math.atan2(dy, dx) + Math.acos(RA / dist);
+  const pts = [];
+  const tx = C[0] + RA * Math.cos(a0), ty = C[1] + RA * Math.sin(a0);
+  const N1 = 6;
+  for (let i = 0; i <= N1; i++) pts.push([root[0] + (tx - root[0]) * i / N1, root[1] + (ty - root[1]) * i / N1]);
+  const N2 = 16;
+  for (let i = 1; i <= N2; i++) { const a = a0 + ((Math.PI - 2 * a0) * i) / N2; pts.push([C[0] + RA * Math.cos(a), C[1] + RA * Math.sin(a)]); }
+  for (let i = N1 - 1; i >= 0; i--) pts.push([-pts[i][0], pts[i][1]]);
+  // height: 5.3 mm where it leaves the wall, 2.5 mm at the tip (file: z 3.15-8.45 -> 4.5-7.0)
+  const half = (y) => { const t = Math.min(1, Math.max(0, (y - 12.0) / (15.2 - 12.0))); return 2.65 + (1.25 - 2.65) * t; };
+  const mid = (y) => { const t = Math.min(1, Math.max(0, (y - 12.0) / (15.2 - 12.0))); return 5.8 + (5.75 - 5.8) * t; };
+  const blob = ([x, y]) => K.T(K.T(K.T(WASM.Manifold.sphere(1, 24)).scale([rT, rT, half(y)])).translate([x, y, mid(y)]));
+  const blobs = pts.map(blob);
+  const segs = [];
+  for (let i = 0; i < blobs.length - 1; i++) segs.push(K.T(K.T(blobs[i].add(blobs[i + 1])).hull()));
+  // solid root pads so both arms grow out of the wall
+  for (const sx of [-1, 1]) segs.push(K.T(K.T(K.ext(K.circle(rT + 0.3, sx * root[0], root[1] - 0.5), 3.15, 8.45)).add(blobs[sx < 0 ? blobs.length - 1 : 0])).hull());
+  return unionAll(K, segs);
+}
+
 function flexiModule(K, { hook = true, pocket = true, H = FLEX.H, ribs = true } = {}) {
   const F = FLEX;
   // ribs like the file (10 on 16.5 mm; taller/shorter bases keep the same rib size), or a plain wall
@@ -229,11 +259,7 @@ function flexiModule(K, { hook = true, pocket = true, H = FLEX.H, ribs = true } 
     ? ribbed(K, K.rrect(F.size - 2 * RIB_R, F.size - 2 * RIB_R, F.r - RIB_R), 0, H, RIB_R, Math.max(4, Math.round(H / (2 * RIB_R))))
     : K.ext(K.rrect(F.size, F.size, F.r), 0, H);
   if (hook) {
-    // loop: outer wedge minus the hole the neighbour's bar sits in
-    const hole = K.T(K.T(K.circle(2.0, 0, 13.2).add(K.rrect(6.8, 2.35, 0, 0, 10.175))).hull());
-    const loop = K.T(hookOuter(K).subtract(hole));
-    const side = yzPrism(K, K.csFrom([HOOK_SIDE]), -7, 7);
-    m = K.T(m.add(K.T(K.ext(loop, 3.15, 8.45).intersect(side))));
+    m = K.T(m.add(hookTube(K)));
   }
   if (pocket) {
     // room for the neighbour's hook (it sits 25 mm further along -y), swung a little each way + 0.5 mm
@@ -558,7 +584,9 @@ export function buildKeyStrip(spec) {
     if (flexi) {
       // flexi chain: the same module as the user's file for every key, hooked into each other
       const sorted = [...xs].sort((a, b) => a - b);
-      const kinds = sorted.map((_, i) => `${i < sorted.length - 1 ? 'h' : ''}${i > 0 ? 'p' : ''}`);
+      // like the file: the last module keeps its hook free as the loop for the key ring
+      const ringLoop = !!spec.attach?.type && spec.attach.type !== 'none';
+      const kinds = sorted.map((_, i) => `${i < sorted.length - 1 || ringLoop ? 'h' : ''}${i > 0 ? 'p' : ''}`);
       const made = {};
       for (const k of new Set(kinds)) {
         // the module never changes: build each kind once and keep it (its own kit, never freed)
@@ -566,18 +594,7 @@ export function buildKeyStrip(spec) {
         if (!FLEX_CACHE[key]) { const K2 = kit(); FLEX_CACHE[key] = flexiModule(K2, { hook: k.includes('h'), pocket: k.includes('p'), H: wallTop, ribs }); }
         made[k] = FLEX_CACHE[key];
       }
-      const side = spec.attach?.side || 'top';
-      const endI = side === 'right' ? sorted.length - 1 : 0;
-      const list = sorted.map((x, i) => {
-        let m = K.T(made[kinds[i]].translate([x, 0, 0]));
-        if (i === endI) {
-          // hanging tab on an end module (top/bottom: the first one; left/right: that end)
-          const o = K.rrect(FLEX.size, FLEX.size, FLEX.r, x, 0);
-          const att = attachTab(K, o, spec.attach, { alongCenter: side === 'bottom' ? -x : side === 'top' ? x : 0 });
-          if (att) m = K.T(K.T(m.add(K.T(K.ext(att.tab, 0, attachH).subtract(K.ext(K.rrect(FLEX.notch + 1, FLEX.notch + 1, 1, x, 0), FLEX.floor, attachH + 0.01))))).subtract(K.ext(att.holes, -0.01, attachH + 0.01)));
-        }
-        return m;
-      });
+      const list = sorted.map((x, i) => K.T(made[kinds[i]].translate([x, 0, 0])));
       base = unionAll(K, list);
       engraveOuter = K.rrect(FLEX.size - 2, FLEX.size - 2, FLEX.r - 1, sorted[Math.floor((sorted.length - 1) / 2)], 0);
     } else {
