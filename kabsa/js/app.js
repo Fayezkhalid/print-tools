@@ -1,12 +1,12 @@
 import {
   fileToImage, loadImage, imgSize, backgroundMask, shapeMask, autoK, quantize, components,
   maskToPolys, fieldToPolys, polysBounds, textField, rgbToHex, hexToRgb, luminance,
-} from './imaging.js?v=a1ea192f69';
-import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=a1ea192f69';
-import { threeMF, stlZip, download } from './export.js?v=a1ea192f69';
-import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=a1ea192f69';
-import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=a1ea192f69';
-import { toEnglish } from './translit.js?v=a1ea192f69';
+} from './imaging.js?v=86f97f47c3';
+import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=86f97f47c3';
+import { threeMF, stlZip, download } from './export.js?v=86f97f47c3';
+import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=86f97f47c3';
+import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=86f97f47c3';
+import { toEnglish } from './translit.js?v=86f97f47c3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -25,8 +25,8 @@ const PRESETS = [
 const SIDES = [['top', 'فوق'], ['right', 'يمين'], ['left', 'يسار'], ['bottom', 'تحت']];
 // clickers and key strips hang from the flexi loop (the old round tab stays only on flat name tags)
 const ATTACH = [['none', 'بدون'], ['loop', 'حلقة فليكسي'], ['two', 'فتحتين'], ['slot', 'شريط']];
-const ATTACH_TAG = [['none', 'بدون'], ['ring', 'حلقة'], ['two', 'فتحتين'], ['slot', 'شريط']];
-const attachType = () => (state.mode === 'tag' ? (state.attach.type === 'loop' ? 'ring' : state.attach.type) : (state.attach.type === 'ring' ? 'loop' : state.attach.type));
+const ATTACH_TAG = [['none', 'بدون'], ['loop', 'حلقة فليكسي'], ['two', 'فتحتين'], ['slot', 'شريط']];
+const attachType = () => (state.attach.type === 'ring' ? 'loop' : state.attach.type); // the old round ring is retired everywhere
 
 // ---------------------------------------------------------------- state
 const state = {
@@ -310,7 +310,7 @@ function startTag(text) {
   autoFontForScript();
   state.name.size = Math.max(state.name.size, 14);
   state.slots = [{ color: '#E8417A' }, { color: '#FFFFFF' }, { color: '#F7A8C4' }, { color: '#A8DADC' }];
-  state.attach = { type: 'ring', side: 'start', hole: 4.4 };
+  state.attach = { type: 'loop', side: 'start', hole: 4.4 };
   state.capSlot = 2; state.baseSlot = 2; state.result = null;
   textCache = null; initialCache = null;
   openApp();
@@ -688,7 +688,7 @@ async function enterDesign() {
   if (!viewer) {
     $('#vpLoading').hidden = false;
     try {
-      ViewerMod = await import('./viewer.js?v=a1ea192f69');
+      ViewerMod = await import('./viewer.js?v=86f97f47c3');
       viewer = new ViewerMod.Viewer($('#viewer3d'));
       viewer.setTheme(document.documentElement.dataset.theme === 'dark');
       await initManifold();

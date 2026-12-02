@@ -382,10 +382,10 @@ setTimeout(() => document.querySelectorAll('.rise').forEach(el => el.classList.a
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './js/geometry.js?v=a1ea192f69';
-import { loadImage, backgroundMask, autoK, quantize, maskToPolys, fieldToPolys, polysBounds, textField, rgbToHex, luminance } from './js/imaging.js?v=a1ea192f69';
-import { fontBy, loadFont } from './js/fonts.js?v=a1ea192f69';
-import { SAMPLES, svgUrl } from './js/art.js?v=a1ea192f69';
+import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './js/geometry.js?v=86f97f47c3';
+import { loadImage, backgroundMask, autoK, quantize, maskToPolys, fieldToPolys, polysBounds, textField, rgbToHex, luminance } from './js/imaging.js?v=86f97f47c3';
+import { fontBy, loadFont } from './js/fonts.js?v=86f97f47c3';
+import { SAMPLES, svgUrl } from './js/art.js?v=86f97f47c3';
 
 async function textPolys(text, family, size) {
   const f = fontBy(family);
@@ -405,7 +405,7 @@ const BUILD = {
   },
   async tag() {
     const polys = await textPolys('نورة', 'Aref Ruqaa', 18);
-    const r = buildNameTag({ text: polys, grow: 0.15, initial: null, tag: { style: 'stack', puffy: true, outline: 1.8, border: 2.4, baseT: 2.4, midH: 1.0, topH: 1.6 }, textSlot: 0, outlineSlot: 1, backSlot: 2, initialSlot: 3, attach: { type: 'ring', side: 'right', hole: 4.6 } });
+    const r = buildNameTag({ text: polys, grow: 0.15, initial: null, tag: { style: 'stack', puffy: true, outline: 1.8, border: 2.4, baseT: 2.4, midH: 1.0, topH: 1.6 }, textSlot: 0, outlineSlot: 1, backSlot: 2, initialSlot: 3, attach: { type: 'loop', side: 'right' } });
     return { r, colors: { 0: '#FFFFFF', 1: '#E8417A', 2: '#7A1E48' }, view: [-0.12, -0.95, 0.85], zoom: 0.78 };
   },
   async keys() {

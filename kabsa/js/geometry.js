@@ -297,7 +297,11 @@ function attachLoop(K, outer, att, opts = {}) {
   let m = hookTube(K);
   // longer root pads so it holds on curved walls too (the cavities are cut afterwards)
   for (const sx of [-1, 1]) m = K.T(m.add(K.ext(K.circle(1.15, sx * 4.35, 8.8), 3.15, 8.45)));
+  // flat name tags: squash the loop (file height 3.15-8.45) to the tag's thickness
+  if (opts.h) m = K.T(K.T(m.translate([0, 0, -3.15])).scale([1, 1, opts.h / 5.3]));
   m = K.T(m.translate([cx, ob.y1 - 11.5, opts.z0 ?? 0]));
+  // bridge back to the middle so it holds on curved or dented outlines too
+  if (opts.bridgeH) m = K.T(m.add(K.ext(K.rrect(10.4, ob.y1 - 0.5 - ob.cy, 2, cx, (ob.y1 - 0.5 + ob.cy) / 2), 0, opts.bridgeH)));
   return ang ? K.T(m.rotate([0, 0, ang])) : m;
 }
 
@@ -684,8 +688,10 @@ export function buildNameTag(spec) {
     }
     // outline that the hanging tab measures against
     const silhouette = initial ? K.T(back.add(initial)) : back;
-    const att = attachTab(K, silhouette, spec.attach?.type === 'loop' ? { ...spec.attach, type: 'ring' } : spec.attach, { alongCenter: 0 }); // flat tags: the flexi loop is too tall, use a ring
+    const att = attachTab(K, silhouette, spec.attach, { alongCenter: 0 });
     const tabH = initial ? Math.max(2, t.baseT - 0.6) : t.baseT;
+    // the flexi loop, squashed to the plate + outline thickness
+    const loop = attachLoop(K, silhouette, spec.attach, { alongCenter: 0, h: Math.min(5.3, z2), bridgeH: tabH });
 
     if (t.style === 'flat') {
       // flush: one slab, colours only in the top layers
@@ -693,6 +699,7 @@ export function buildNameTag(spec) {
       let body = K.ext(back, 0, z1 + t.midH - inl);
       if (att) body = K.T(body.add(K.ext(att.tab, 0, tabH)));
       if (att) body = K.T(body.subtract(K.ext(att.holes, -0.01, z3 + 1)));
+      if (loop) body = K.T(body.add(loop));
       C.addPart('tag', spec.backSlot, body);
       const top = z1 + t.midH;
       C.addPart('tag', spec.backSlot, K.ext(K.T(back.subtract(mid)), top - inl, top));
@@ -702,6 +709,7 @@ export function buildNameTag(spec) {
       let body = K.ext(back, 0, z1);
       if (att) body = K.T(body.add(K.ext(att.tab, 0, tabH)));
       if (att) body = K.T(body.subtract(K.ext(att.holes, -0.01, z3 + 1)));
+      if (loop) body = K.T(body.add(loop));
       C.addPart('tag', spec.backSlot, body);
       C.addPart('tag', spec.outlineSlot, K.ext(mid, z1, z2));
       if (t.puffy) {
