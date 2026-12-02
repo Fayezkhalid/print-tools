@@ -400,7 +400,7 @@ const scaleP = (p, s) => p.map(q => q.map(([x, y]) => [x * s, y * s]));
 const BUILD = {
   async name() {
     const polys = await textPolys('فهد', 'Lalezar', 15);
-    const r = buildClicker({ art: [{ slot: 0, polys, grow: 0.1 }], textBorder: { slot: 1, width: 1.4 }, cap: { type: 'pill', margin: 2.4, bridge: true }, capSlot: 2, baseSlot: 3, reliefs: { 0: 0.7, 1: 0.7 }, attach: { type: 'ring', side: 'left', hole: 5.6 }, adv: {} });
+    const r = buildClicker({ art: [{ slot: 0, polys, grow: 0.1 }], textBorder: { slot: 1, width: 1.4 }, cap: { type: 'pill', margin: 2.4, bridge: true }, capSlot: 2, baseSlot: 3, reliefs: { 0: 0.7, 1: 0.7 }, attach: { type: 'loop', side: 'left' }, adv: {} });
     return { r, colors: { 0: '#24132F', 1: '#FFFFFF', 2: '#FFA51F', 3: '#FFFFFF' }, view: [0.05, -0.92, 0.62] };
   },
   async tag() {
@@ -417,7 +417,7 @@ const BUILD = {
       if (p.length) { const b = polysBounds(p); p = scaleP(p, Math.min(10 / b.h, 12.6 / b.w)); }
       keys.push({ polys: p, capSlot: i % 2 ? 3 : 1, letterSlot: 0 });
     }
-    const r = buildKeyStrip({ keys, rtl: true, grow: 0.1, dividers: true, reliefs: { 0: 0.6 }, baseSlot: 2, attach: { type: 'ring', side: 'right', hole: 5.6 }, adv: {} });
+    const r = buildKeyStrip({ keys, rtl: true, grow: 0.1, dividers: true, reliefs: { 0: 0.6 }, baseSlot: 2, attach: { type: 'loop', side: 'right' }, adv: {} });
     return { r, colors: { 0: '#24132F', 1: '#FFFFFF', 2: '#E8417A', 3: '#FFD200' }, view: [0.08, -0.9, 0.7] };
   },
   async image() {
