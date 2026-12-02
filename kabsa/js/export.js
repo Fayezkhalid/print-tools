@@ -79,7 +79,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // taken from a project the user saved for their own printer).
 let templatePromise = null;
 function bambuTemplate() {
-  templatePromise ||= fetch(new URL('./bambu-template.json', import.meta.url)).then(r => {
+  templatePromise ||= fetch(new URL('./bambu-template.json?v=7d5159b8a2', import.meta.url)).then(r => {
     if (!r.ok) throw new Error('template ' + r.status);
     return r.json();
   });

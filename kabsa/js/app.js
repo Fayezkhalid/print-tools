@@ -1,12 +1,12 @@
 import {
   fileToImage, loadImage, imgSize, backgroundMask, shapeMask, autoK, quantize, components,
   maskToPolys, fieldToPolys, polysBounds, textField, rgbToHex, hexToRgb, luminance,
-} from './imaging.js';
-import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js';
-import { threeMF, stlZip, download } from './export.js';
-import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js';
-import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js';
-import { toEnglish } from './translit.js';
+} from './imaging.js?v=7d5159b8a2';
+import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=7d5159b8a2';
+import { threeMF, stlZip, download } from './export.js?v=7d5159b8a2';
+import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=7d5159b8a2';
+import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=7d5159b8a2';
+import { toEnglish } from './translit.js?v=7d5159b8a2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -23,7 +23,10 @@ const PRESETS = [
 ];
 
 const SIDES = [['top', 'فوق'], ['right', 'يمين'], ['left', 'يسار'], ['bottom', 'تحت']];
-const ATTACH = [['none', 'بدون'], ['loop', 'عروة فليكسي'], ['ring', 'حلقة'], ['two', 'فتحتين'], ['slot', 'شريط']];
+// clickers and key strips hang from the flexi loop (the old round tab stays only on flat name tags)
+const ATTACH = [['none', 'بدون'], ['loop', 'حلقة فليكسي'], ['two', 'فتحتين'], ['slot', 'شريط']];
+const ATTACH_TAG = [['none', 'بدون'], ['ring', 'حلقة'], ['two', 'فتحتين'], ['slot', 'شريط']];
+const attachType = () => (state.mode === 'tag' ? (state.attach.type === 'loop' ? 'ring' : state.attach.type) : (state.attach.type === 'ring' ? 'loop' : state.attach.type));
 
 // ---------------------------------------------------------------- state
 const state = {
@@ -294,7 +297,7 @@ function startName(text) {
   autoFontForScript();
   state.slots = [{ color: '#24132F' }, { color: '#FFFFFF' }, { color: '#FFA51F' }, { color: '#FFFFFF' }];
   state.capSlot = 2; state.baseSlot = 3; state.result = null;
-  state.attach = { type: 'ring', side: 'top' };
+  state.attach = { type: 'loop', side: 'top' };
   textCache = null;
   openApp();
   goStep('design');
@@ -685,7 +688,7 @@ async function enterDesign() {
   if (!viewer) {
     $('#vpLoading').hidden = false;
     try {
-      ViewerMod = await import('./viewer.js');
+      ViewerMod = await import('./viewer.js?v=7d5159b8a2');
       viewer = new ViewerMod.Viewer($('#viewer3d'));
       viewer.setTheme(document.documentElement.dataset.theme === 'dark');
       await initManifold();
@@ -788,9 +791,9 @@ function fontSections(cur, n, { kashida = true, multiline = true } = {}) {
 
 function attachSection(sides, extra = '') {
   return acc('attach', 'التعليقة', `
-      <div class="attach-opts">${ATTACH.map(([k, l]) => `<button class="attach-opt ${state.attach.type === k ? 'active' : ''}" data-attach="${k}">${attachIcon(k)}<span>${l}</span></button>`).join('')}</div>
+      <div class="attach-opts">${(state.mode === 'tag' ? ATTACH_TAG : ATTACH).map(([k, l]) => `<button class="attach-opt ${attachType() === k ? 'active' : ''}" data-attach="${k}">${attachIcon(k)}<span>${l}</span></button>`).join('')}</div>
       <div class="ctrl" ${state.attach.type === 'none' ? 'hidden' : ''}><span class="lbl">المكان</span><div class="chips">${sides.map(([k, l]) => `<button class="chip ${state.attach.side === k ? 'active' : ''}" data-side="${k}">${l}</button>`).join('')}</div></div>
-      ${state.attach.type === 'ring' ? range('holeD', 'قطر فتحة الحلقة', 3, 8, 0.1, state.attach.hole || 5.6) : ''}
+      ${attachType() === 'ring' ? range('holeD', 'قطر فتحة الحلقة', 3, 8, 0.1, state.attach.hole || 5.6) : ''}
       ${extra}
     `, true);
 }
@@ -1323,7 +1326,7 @@ const scalePolys = (polys, s) => polys.map(p => p.map(([x, y]) => [x * s, y * s]
 async function makeSpec() {
   const common = {
     capSlot: state.capSlot, baseSlot: state.baseSlot,
-    attach: { ...state.attach }, adv: { ...state.adv }, texture: state.texture,
+    attach: { ...state.attach, type: attachType() }, adv: { ...state.adv }, texture: state.texture,
     baseText: await getBaseTextPolys(),
   };
   const rtl = hasArabic(state.name.text);
