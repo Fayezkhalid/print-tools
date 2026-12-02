@@ -137,6 +137,11 @@ export function attachIcon(type) {
     tab = `<rect x="43" y="36" width="14" height="18" fill="${A}" ${s}/><circle cx="50" cy="30" r="14" fill="${A}" ${s}/><circle cx="50" cy="30" r="6.5" fill="${hole}" ${s}/>`;
     back = `<circle cx="50" cy="15" r="12" fill="none" stroke="#8A9099" stroke-width="4"/>`;
     tab += `<path d="M44.5 25 A12 12 0 0 1 55.5 25" fill="none" stroke="#8A9099" stroke-width="4" stroke-linecap="round"/>`;
+  } else if (type === 'loop') {
+    // the flexi-style V loop with a round tip, ring through it
+    tab = `<path d="M37 52 L44 26 A6.5 6.5 0 0 1 56 26 L63 52" fill="none" stroke="${O}" stroke-width="10.5" stroke-linejoin="round"/><path d="M37 52 L44 26 A6.5 6.5 0 0 1 56 26 L63 52" fill="none" stroke="${A}" stroke-width="6" stroke-linejoin="round"/>`;
+    back = `<circle cx="50" cy="14" r="12" fill="none" stroke="#8A9099" stroke-width="4"/>`;
+    tab += `<path d="M45 24 A12 12 0 0 1 55 24" fill="none" stroke="#8A9099" stroke-width="4" stroke-linecap="round"/>`;
   } else if (type === 'two') {
     tab = `<rect x="16" y="26" width="68" height="28" rx="14" fill="${A}" ${s}/><circle cx="32" cy="40" r="5.5" fill="${hole}" ${s}/><circle cx="68" cy="40" r="5.5" fill="${hole}" ${s}/>`;
     back = `<path d="M32 40 C30 6 70 6 68 40" fill="none" stroke="#7B4BC4" stroke-width="4" stroke-linecap="round"/>`;

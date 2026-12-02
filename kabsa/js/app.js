@@ -23,7 +23,7 @@ const PRESETS = [
 ];
 
 const SIDES = [['top', 'فوق'], ['right', 'يمين'], ['left', 'يسار'], ['bottom', 'تحت']];
-const ATTACH = [['none', 'بدون'], ['ring', 'حلقة'], ['two', 'فتحتين'], ['slot', 'شريط']];
+const ATTACH = [['none', 'بدون'], ['loop', 'عروة فليكسي'], ['ring', 'حلقة'], ['two', 'فتحتين'], ['slot', 'شريط']];
 
 // ---------------------------------------------------------------- state
 const state = {
@@ -36,7 +36,7 @@ const state = {
   slots: [], clusterSlot: [], override: new Map(), selSlot: 0,
   capSlot: 0, baseSlot: 0,
   size: 32, margin: 1.6, reliefs: {},
-  attach: { type: 'ring', side: 'top' },
+  attach: { type: 'loop', side: 'top' },
   baseText: '', baseFont: 'Cairo', texture: 'none',
   adv: { clear: 0.5, stemTol: 0, inlay: 0.8, protrude: 3, wall: 2.2 },
   name: {
@@ -322,7 +322,7 @@ function startKeys(text) {
   autoFontForScript();
   state.slots = [{ color: '#24132F' }, { color: '#FFFFFF' }, { color: '#E8417A' }, { color: '#FFD200' }];
   state.capSlot = 1; state.baseSlot = 2; state.result = null;
-  state.attach = { type: 'ring', side: 'start', hole: 5.6 };
+  state.attach = { type: 'loop', side: 'start', hole: 5.6 };
   keyCache = new Map();
   openApp();
   goStep('design');

@@ -137,7 +137,7 @@ function capSolid(K, cap, adv, capSlot, regions, covered, reliefs, addPart, key 
 
 // Hanging tab (ring / two holes / strap slot) on one side of `outer`.
 function attachTab(K, outer, att, opts = {}) {
-  if (!att || !att.type || att.type === 'none') return null;
+  if (!att || !att.type || att.type === 'none' || att.type === 'loop') return null;
   const ang = { top: 0, right: -90, bottom: 180, left: 90 }[att.side || 'top'] || 0;
   const rotOuter = ang ? K.T(outer.rotate(-ang)) : outer;
   const ob = K.bounds(rotOuter);
@@ -287,6 +287,20 @@ function flexiModule(K, { hook = true, pocket = true, H = FLEX.H, ribs = true } 
   return K.T(m.rotate([0, 0, -90])); // chain runs along +x (hook points to +x)
 }
 
+// The flexi file's V loop as a key-ring hanger on any base wall (attach type "loop").
+// It is built pointing +y with its root on a wall at y = 11.5, then moved/turned onto `outer`.
+function attachLoop(K, outer, att, opts = {}) {
+  if (!att || att.type !== 'loop') return null;
+  const ang = { top: 0, right: -90, bottom: 180, left: 90 }[att.side || 'top'] || 0;
+  const ob = K.bounds(ang ? K.T(outer.rotate(-ang)) : outer);
+  const cx = opts.alongCenter ?? 0;
+  let m = hookTube(K);
+  // longer root pads so it holds on curved walls too (the cavities are cut afterwards)
+  for (const sx of [-1, 1]) m = K.T(m.add(K.ext(K.circle(1.15, sx * 4.35, 8.8), 3.15, 8.45)));
+  m = K.T(m.translate([cx, ob.y1 - 11.5, opts.z0 ?? 0]));
+  return ang ? K.T(m.rotate([0, 0, ang])) : m;
+}
+
 function engraveBottom(K, outer, polys) {
   if (!polys || !polys.length) return null;
   let t = K.T(K.csFrom(polys).mirror([1, 0]));
@@ -409,6 +423,8 @@ export function buildClicker(spec) {
     const attachH = 3.6;
     const att = attachTab(K, outer, spec.attach);
     if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
+    const loop = attachLoop(K, outer, spec.attach);
+    if (loop) base = K.T(base.add(loop));
     base = K.T(base.subtract(K.ext(K.rrect(MX.lowerCav, MX.lowerCav, 0.6), MX.floorT, plateZ0 + 0.001)));
     base = K.T(base.subtract(K.ext(K.rrect(MX.plateHole, MX.plateHole, 0.3), plateZ0 - 0.01, plateTop + 0.01)));
     base = K.T(base.subtract(K.ext(cup, plateTop, wallTop + 0.01)));
@@ -604,6 +620,8 @@ export function buildKeyStrip(spec) {
       base = wallSolid(K, outer, 0, wallTop, spec.texture);
       const att = attachTab(K, outer, spec.attach);
       if (att) base = K.T(base.add(K.ext(att.tab, 0, attachH)));
+      const loop = attachLoop(K, outer, spec.attach);
+      if (loop) base = K.T(base.add(loop));
       base = K.T(base.subtract(K.ext(K.rrect(span + MX.lowerCav, MX.lowerCav, 0.6), MX.floorT, plateZ0 + 0.001)));
       let holes = null;
       for (const x of xs) holes = K.add(holes, K.rrect(MX.plateHole, MX.plateHole, 0.3, x, 0));
@@ -659,7 +677,7 @@ export function buildNameTag(spec) {
     }
     // outline that the hanging tab measures against
     const silhouette = initial ? K.T(back.add(initial)) : back;
-    const att = attachTab(K, silhouette, spec.attach, { alongCenter: 0 });
+    const att = attachTab(K, silhouette, spec.attach?.type === 'loop' ? { ...spec.attach, type: 'ring' } : spec.attach, { alongCenter: 0 }); // flat tags: the flexi loop is too tall, use a ring
     const tabH = initial ? Math.max(2, t.baseT - 0.6) : t.baseT;
 
     if (t.style === 'flat') {
