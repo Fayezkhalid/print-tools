@@ -33,8 +33,8 @@
 "bed_temperature_formula": "by_first_filament",
 "before_layer_change_gcode": "",
 "best_object_pos": "0.5,0.5",
-"bottom_color_penetration_layers": "4",
-"bottom_shell_layers": "4",
+"bottom_color_penetration_layers": "3",
+"bottom_shell_layers": "3",
 "bottom_shell_thickness": "0",
 "bottom_surface_density": "100%",
 "bottom_surface_pattern": "monotonic",
@@ -61,7 +61,7 @@
 "cross_part_color_penetration": "1",
 "curr_bed_type": "Textured PEI Plate",
 "default_acceleration": [
-"4000"
+"6000"
 ],
 "default_ams_type": "2",
 "default_filament_profile": [
@@ -254,7 +254,7 @@
 "inner_wall_jerk": "9",
 "inner_wall_line_width": "0.45",
 "inner_wall_speed": [
-"150"
+"300"
 ],
 "interface_shells": "0",
 "interlocking_beam": "0",
@@ -267,7 +267,7 @@
 "internal_solid_infill_line_width": "0.42",
 "internal_solid_infill_pattern": "zig-zag",
 "internal_solid_infill_speed": [
-"200"
+"250"
 ],
 "ironing_direction": "45",
 "ironing_flow": "10%",
@@ -278,7 +278,7 @@
 "ironing_type": "no ironing",
 "is_infill_first": "0",
 "layer_change_gcode": ";======== A2L layer_change gcode ==========\n;===== 2026/04/29 ====\n; update layer progress\nM201 N1 Y[curr_y_acceleration_limit]\nM73 L{layer_num+1}\nM991 S0 P{layer_num} ;notify layer change\nM1007 L1",
-"layer_height": "0.16",
+"layer_height": "0.2",
 "line_width": "0.42",
 "locked_skeleton_infill_pattern": "zigzag",
 "locked_skin_infill_pattern": "crosszag",
@@ -402,12 +402,12 @@
 ],
 "other_layers_print_sequence_nums": "0",
 "outer_wall_acceleration": [
-"2000"
+"5000"
 ],
 "outer_wall_jerk": "9",
 "outer_wall_line_width": "0.42",
 "outer_wall_speed": [
-"60"
+"120"
 ],
 "overhang_1_4_speed": [
 "60"
@@ -478,7 +478,7 @@
 "print_flow_ratio": "1",
 "print_in_clockwise": "0",
 "print_sequence": "by layer",
-"print_settings_id": "0.16mm High Quality @BBL A2L",
+"print_settings_id": "0.20mm Standard @BBL A2L",
 "printable_area": [
 "0x0",
 "330x0",
@@ -612,9 +612,9 @@
 "sparse_infill_lattice_angle_1": "-45",
 "sparse_infill_lattice_angle_2": "45",
 "sparse_infill_line_width": "0.45",
-"sparse_infill_pattern": "gyroid",
+"sparse_infill_pattern": "grid",
 "sparse_infill_speed": [
-"200"
+"270"
 ],
 "spiral_mode": "0",
 "spiral_mode_max_xy_smoothing": "200%",
@@ -630,7 +630,7 @@
 "support_base_pattern": "default",
 "support_base_pattern_spacing": "2.5",
 "support_bottom_interface_spacing": "0.5",
-"support_bottom_z_distance": "0.16",
+"support_bottom_z_distance": "0.2",
 "support_chamber_temp_control": "0",
 "support_cooling_filter": "0",
 "support_critical_regions_only": "0",
@@ -664,7 +664,7 @@
 ],
 "support_style": "default",
 "support_threshold_angle": "25",
-"support_top_z_distance": "0.16",
+"support_top_z_distance": "0.2",
 "support_type": "tree(auto)",
 "symmetric_infill_y_axis": "0",
 "sync_auxiliary_fan_to_second_fan": "0",
@@ -676,9 +676,9 @@
 "time_lapse_gcode": ";======== A2L timelapse gcode ==========\n;===== 2026/05/09 ====\n{if !spiral_mode && print_sequence != \"by object\"}\n; SKIPPABLE_START\n; SKIPTYPE: timelapse\nM622.1 S1 ; for prev firware, default turned on\nM1002 judge_flag timelapse_record_flag\nM622 J1\n  G1 Z{max_layer_z + 0.4} F1200\n  G150.3 ; move to garbage can\n  G1 Y{first_layer_center_no_wipe_tower[1]} F30000; move to safe pos\n  M400\n  M1004 S5 P1  ; external shutter\n  M971 S11 C11 O0\n  M400 P350\nM623\n; SKIPPABLE_END\n{endif}\n; SKIPPABLE_START\n; SKIPTYPE: g39_detection\n; go x0 clamping detection, clear_to_x0 = [clear_to_x0]\n{if !spiral_mode && (print_sequence != \"by object\" || clear_to_x0)}\nM1002 judge_flag g39_detection_flag\nM622 J1\n  ; enable nozzle clog detect at 3rd layer\n  {if layer_num == 1 || layer_num == 2}\n    M400\n    G390.7 M7 S1 Z2.5\n  {endif}\n  {if layer_num > 5 && layer_z <= 10 && layer_z > 0.4 && layer_num % 6 == 0}\n    M400\n    G390.7 M7 S1 Z2.5\n  {endif}\n  M1002 judge_flag g39_mass_exceed_flag\n  M622 J1\n    {if layer_num > 2}\n      M400\n      G390.7 M9 S1 Z2.5\n    {endif}\n  M623\nM623\n{endif}\n; SKIPPABLE_END",
 "timelapse_type": "0",
 "top_area_threshold": "200%",
-"top_color_penetration_layers": "6",
+"top_color_penetration_layers": "5",
 "top_one_wall_type": "all top",
-"top_shell_layers": "6",
+"top_shell_layers": "5",
 "top_shell_thickness": "1",
 "top_solid_infill_flow_ratio": [
 "1"
@@ -691,7 +691,7 @@
 "top_surface_line_width": "0.42",
 "top_surface_pattern": "monotonicline",
 "top_surface_speed": [
-"150"
+"200"
 ],
 "top_z_overrides_xy_distance": "0",
 "travel_acceleration": [
@@ -726,7 +726,7 @@
 "wall_distribution_count": "1",
 "wall_filament": "0",
 "wall_generator": "classic",
-"wall_loops": "3",
+"wall_loops": "2",
 "wall_sequence": "inner wall/outer wall",
 "wall_transition_angle": "10",
 "wall_transition_filter_deviation": "25%",

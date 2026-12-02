@@ -1,12 +1,12 @@
 import {
   fileToImage, loadImage, imgSize, backgroundMask, shapeMask, autoK, quantize, components,
   maskToPolys, fieldToPolys, polysBounds, textField, rgbToHex, hexToRgb, luminance,
-} from './imaging.js?v=e9050c3472';
-import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=e9050c3472';
-import { threeMF, stlZip, download } from './export.js?v=e9050c3472';
-import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=e9050c3472';
-import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=e9050c3472';
-import { toEnglish } from './translit.js?v=e9050c3472';
+} from './imaging.js?v=a1ea192f69';
+import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=a1ea192f69';
+import { threeMF, stlZip, download } from './export.js?v=a1ea192f69';
+import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=a1ea192f69';
+import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=a1ea192f69';
+import { toEnglish } from './translit.js?v=a1ea192f69';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -688,7 +688,7 @@ async function enterDesign() {
   if (!viewer) {
     $('#vpLoading').hidden = false;
     try {
-      ViewerMod = await import('./viewer.js?v=e9050c3472');
+      ViewerMod = await import('./viewer.js?v=a1ea192f69');
       viewer = new ViewerMod.Viewer($('#viewer3d'));
       viewer.setTheme(document.documentElement.dataset.theme === 'dark');
       await initManifold();
