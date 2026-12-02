@@ -1,12 +1,12 @@
 import {
   fileToImage, loadImage, imgSize, backgroundMask, shapeMask, autoK, quantize, components,
   maskToPolys, fieldToPolys, polysBounds, textField, rgbToHex, hexToRgb, luminance,
-} from './imaging.js?v=7d5159b8a2';
-import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=7d5159b8a2';
-import { threeMF, stlZip, download } from './export.js?v=7d5159b8a2';
-import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=7d5159b8a2';
-import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=7d5159b8a2';
-import { toEnglish } from './translit.js?v=7d5159b8a2';
+} from './imaging.js?v=e9050c3472';
+import { initManifold, buildClicker, buildKeyStrip, buildNameTag } from './geometry.js?v=e9050c3472';
+import { threeMF, stlZip, download } from './export.js?v=e9050c3472';
+import { SAMPLES, svgUrl, TIPS, attachIcon, trendArt } from './art.js?v=e9050c3472';
+import { CATS, WEIGHT_NAMES, inCat, AR_LETTER, NO_LEFT_JOIN, allFonts, fontBy, loadFont, applyKashida, hasArabic, addUserFont, removeUserFont, loadUserFonts } from './fonts.js?v=e9050c3472';
+import { toEnglish } from './translit.js?v=e9050c3472';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -688,7 +688,7 @@ async function enterDesign() {
   if (!viewer) {
     $('#vpLoading').hidden = false;
     try {
-      ViewerMod = await import('./viewer.js?v=7d5159b8a2');
+      ViewerMod = await import('./viewer.js?v=e9050c3472');
       viewer = new ViewerMod.Viewer($('#viewer3d'));
       viewer.setTheme(document.documentElement.dataset.theme === 'dark');
       await initManifold();
@@ -1331,7 +1331,7 @@ async function makeSpec() {
   };
   const rtl = hasArabic(state.name.text);
   const side = state.attach.side === 'start' ? (rtl ? 'right' : 'left') : state.attach.side === 'end' ? (rtl ? 'left' : 'right') : state.attach.side;
-  common.attach = { ...state.attach, side };
+  common.attach = { ...common.attach, side };
   if (state.mode === 'tag') {
     const n = state.name, t = state.tag;
     const polys = await getTextPolys();

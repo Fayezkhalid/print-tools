@@ -610,7 +610,14 @@ export function buildKeyStrip(spec) {
         if (!FLEX_CACHE[key]) { const K2 = kit(); FLEX_CACHE[key] = flexiModule(K2, { hook: k.includes('h'), pocket: k.includes('p'), H: wallTop, ribs }); }
         made[k] = FLEX_CACHE[key];
       }
-      const list = sorted.map((x, i) => K.T(made[kinds[i]].translate([x, 0, 0])));
+      // the free loop sits on the side asked for: hooks point +x (loop on the right end) or,
+      // turned round, -x (loop on the left end); the module is symmetric so turning it is enough
+      const flip = spec.attach?.side === 'left';
+      const list = sorted.map((x, i) => {
+        const j = flip ? sorted.length - 1 - i : i;
+        const m = made[kinds[j]];
+        return K.T((flip ? K.T(m.rotate([0, 0, 180])) : m).translate([x, 0, 0]));
+      });
       base = unionAll(K, list);
       engraveOuter = K.rrect(FLEX.size - 2, FLEX.size - 2, FLEX.r - 1, sorted[Math.floor((sorted.length - 1) / 2)], 0);
     } else {
