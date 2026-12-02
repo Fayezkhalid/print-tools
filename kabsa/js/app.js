@@ -899,9 +899,9 @@ function renderDesignPanel() {
       <p class="note" style="margin:0">كل الأشكال حوافها مدوّرة مثل أزرار الكيبورد. القاعدة تحت الزر تبقى مربعة عشان يركب على السويتش.</p>
     `, true);
     bottom += acc('base', 'الشريط', `
-      ${range('protrude', 'بروز الأزرار فوق الشريط', 1.5, 5.5, 0.1, state.adv.protrude)}
+      ${k.flexi ? range('protrude', 'بروز الأزرار فوق القاعدة (الملف: 6.1)', 1, 7, 0.1, state.adv.protrude) : range('protrude', 'بروز الأزرار فوق الشريط', 1.5, 5.5, 0.1, state.adv.protrude)}
       ${toggle('data-flexi', k.flexi, 'فليكسي: كل زر بقاعدة لحاله ومشبوكين بمفصلات تتحرك')}
-      ${k.flexi ? `<p class="note" style="margin:0">نفس تصميم ملف Flexi Name Clicker: قاعدة 23×23 لكل زر بحلقات بارزة، وكل قاعدة تشبك بالي بعدها بخطاف حول عمود. ينطبع وهو مركّب جاهز بدون دعامات؛ بعد الطباعة حرّكها يمين ويسار عشان تفك.</p>` : `${toggle('data-dividers', k.dividers, 'فواصل بين الأزرار')}${textureChips()}`}
+      ${k.flexi ? `<p class="note" style="margin:0">نفس تصميم ملف Flexi Name Clicker: قاعدة 23×23 لكل زر بحلقات بارزة، وكل قاعدة تشبك بالي بعدها بخطاف حول عمود. ينطبع وهو مركّب جاهز بدون دعامات؛ بعد الطباعة حرّكها يمين ويسار عشان تفك. لما تقلل البروز تطول القاعدة والزر يغطس فيها.</p>${textureChips()}` : `${toggle('data-dividers', k.dividers, 'فواصل بين الأزرار')}${textureChips()}`}
     `, true);
     bottom += attachSection(KEY_SIDES);
     bottom += engraveSection();
@@ -1069,7 +1069,7 @@ designPanel.addEventListener('change', e => {
   else if (t.matches('[data-groove]')) { state.tag.groove = t.checked; scheduleBuild(); }
   else if (t.matches('[data-initial-font]')) { state.tag.initialFont = t.value; loadFont(t.value, fontBy(t.value).def); initialCache = null; scheduleBuild(); }
   else if (t.matches('[data-dividers]')) { state.keys.dividers = t.checked; scheduleBuild(); }
-  else if (t.matches('[data-flexi]')) { state.keys.flexi = t.checked; if (t.checked) state.keys.shape = 'keyboard'; renderKeepOpen(); scheduleBuild(); }
+  else if (t.matches('[data-flexi]')) { state.keys.flexi = t.checked; if (t.checked) { state.keys.shape = 'keyboard'; state.adv.protrude = 6.1; state.texture = 'rings'; } else state.adv.protrude = Math.min(state.adv.protrude, 5.5); renderKeepOpen(); scheduleBuild(); }
   else if (t.matches('[data-upper]')) { state.keys.upper = t.checked; keyCache.clear(); scheduleBuild(); }
   else if (t.matches('[data-joined]')) { state.keys.joined = t.checked; scheduleBuild(); }
 });

@@ -222,9 +222,12 @@ const HOOK_SIDE = [[9.5, 3.15], [12.75, 3.15], [15.35, 4.5], [17.2, 4.5], [17.2,
 function hookOuter(K, dy = 0) {
   return K.T(K.T(K.circle(3.8, 0, 12.8 + dy).add(K.rrect(10.4, 1.0, 0, 0, 10.9 + dy))).hull());
 }
-function flexiModule(K, { hook = true, pocket = true } = {}) {
+function flexiModule(K, { hook = true, pocket = true, H = FLEX.H, ribs = true } = {}) {
   const F = FLEX;
-  let m = ribbed(K, K.rrect(F.size - 2 * RIB_R, F.size - 2 * RIB_R, F.r - RIB_R), 0, F.H, RIB_R, F.ribs);
+  // ribs like the file (10 on 16.5 mm; taller/shorter bases keep the same rib size), or a plain wall
+  let m = ribs
+    ? ribbed(K, K.rrect(F.size - 2 * RIB_R, F.size - 2 * RIB_R, F.r - RIB_R), 0, H, RIB_R, Math.max(4, Math.round(H / (2 * RIB_R))))
+    : K.ext(K.rrect(F.size, F.size, F.r), 0, H);
   if (hook) {
     // loop: outer wedge minus the hole the neighbour's bar sits in
     const hole = K.T(K.T(K.circle(2.0, 0, 13.2).add(K.rrect(6.8, 2.35, 0, 0, 10.175))).hull());
@@ -247,14 +250,14 @@ function flexiModule(K, { hook = true, pocket = true } = {}) {
     const d = K.T(K.T(K.rrect(3.0, 0.85, 0, 0, -12.425).add(K.circle(1.5, 0, -12.05))).hull());
     const bow = [];
     for (let i = 0; i < 72; i++) { const t = (i / 72) * Math.PI * 2; bow.push([-2.5 + 10.6 * Math.cos(t), 6.2 + 10.6 * Math.sin(t)]); }
-    m = K.T(m.add(K.T(K.ext(d, 0, F.H).intersect(yzPrism(K, K.csFrom([bow]), -2, 2)))));
+    m = K.T(m.add(K.T(K.ext(d, 0, H).intersect(yzPrism(K, K.csFrom([bow]), -2, 2)))));
   }
   // switch seat: 14 mm hole, clip notches under a 1.4 mm plate, 20 mm pocket for the keycap
   const notch = K.T(K.rrect(F.notch, 5, 0).add(K.rrect(5, F.notch, 0)));
   m = K.T(m.subtract(K.ext(K.rrect(F.hole, F.hole, 0.3), F.floor, F.plateZ0 + 0.001)));
   m = K.T(m.subtract(K.ext(notch, F.notchZ0, F.plateZ0 + 0.001)));
   m = K.T(m.subtract(K.ext(K.rrect(F.hole, F.hole, 0.3), F.plateZ0 - 0.01, F.plateTop + 0.01)));
-  m = K.T(m.subtract(K.ext(K.rrect(F.pocket, F.pocket, F.pocketR), F.plateTop, F.H + 0.01)));
+  m = K.T(m.subtract(K.ext(K.rrect(F.pocket, F.pocket, F.pocketR), F.plateTop, H + 0.01)));
   return K.T(m.rotate([0, 0, -90])); // chain runs along +x (hook points to +x)
 }
 
@@ -547,8 +550,9 @@ export function buildKeyStrip(spec) {
     const plateZ0 = MX.floorT + MX.lowerH;
     const plateTop = flexi ? FLEX.plateTop : plateZ0 + MX.plateT;
     const capZ = plateTop + MX.stemTop - (ks.az ? AZ.crossDepth : MX.crossDepth);
-    const protrude = Math.max(1.2, Math.min(capTop - 0.6, adv.protrude));
-    const wallTop = flexi ? FLEX.H : capZ + capTop - protrude;
+    const protrude = flexi ? Math.max(1, Math.min(capTop + 1.5, adv.protrude)) : Math.max(1.2, Math.min(capTop - 0.6, adv.protrude));
+    // flexi: the module grows or shrinks so the keys stand `protrude` mm above it (file: ~6 mm)
+    const wallTop = flexi ? Math.round(Math.min(22, Math.max(FLEX.plateTop + 3, capZ + capTop - protrude)) * 100) / 100 : capZ + capTop - protrude;
     const attachH = Math.min(6, wallTop);
     let base, outer, engraveOuter;
     if (flexi) {
@@ -558,8 +562,9 @@ export function buildKeyStrip(spec) {
       const made = {};
       for (const k of new Set(kinds)) {
         // the module never changes: build each kind once and keep it (its own kit, never freed)
-        if (!FLEX_CACHE[k]) { const K2 = kit(); FLEX_CACHE[k] = flexiModule(K2, { hook: k.includes('h'), pocket: k.includes('p') }); }
-        made[k] = FLEX_CACHE[k];
+        const ribs = spec.texture !== 'none', key = `${k}|${wallTop}|${ribs}`;
+        if (!FLEX_CACHE[key]) { const K2 = kit(); FLEX_CACHE[key] = flexiModule(K2, { hook: k.includes('h'), pocket: k.includes('p'), H: wallTop, ribs }); }
+        made[k] = FLEX_CACHE[key];
       }
       const side = spec.attach?.side || 'top';
       const endI = side === 'right' ? sorted.length - 1 : 0;
