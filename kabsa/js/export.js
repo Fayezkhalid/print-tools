@@ -109,6 +109,12 @@ function projectSettings(tpl, colors) {
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) m.push(i === j ? diag : off);
     ps[k] = m;
   }
+  // lists shaped [process, one per filament..., printer]
+  for (const [k, { first, fil, last }] of Object.entries(tpl.edge || {})) ps[k] = [first, ...Array(N).fill(fil), last];
+  if ('filament_self_index' in ps) ps.filament_self_index = colors.map((_, i) => String(i + 1));
+  if (Array.isArray(ps.filament_dev_value_count)) {
+    ps.filament_dev_value_count = ps.filament_dev_value_count.map(s => s.replace(/:(.*)$/, (_, c) => ':' + Array(N).fill(c.split(',')[0]).join(',')));
+  }
   ps.flush_volumes_vector = Array(2 * N).fill('140');
   const hexA = colors.map(c => c.toUpperCase() + 'FF');
   ps.filament_colour = hexA;
